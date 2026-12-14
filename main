@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مخزن برو — نسخة المستخدمين | Makhzan Pro User</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f2942;
+      --accent: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: var(--primary); color: #fff; padding: 12px 18px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      background: var(--accent); color: #fff; font-weight: bold; width: 38px; height: 38px;
+      border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px;
+    }
+    .status-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
+    .badge { padding: 4px 10px; border-radius: 20px; font-weight: 600; font-size: 12px; }
+    .badge-green { background: rgba(16,185,129,0.2); color: #6ee7b7; border: 1px solid #10b981; }
+    .badge-warn { background: rgba(245,158,11,0.2); color: #fcd34d; border: 1px solid #f59e0b; }
+    .badge-danger { background: rgba(239,68,68,0.25); color: #fca5a5; border: 1px solid #ef4444; }
+    nav {
+      background: #fff; border-bottom: 1px solid var(--border); padding: 8px 14px;
+      display: flex; flex-wrap: wrap; gap: 6px; overflow-x: auto;
+    }
+    nav button {
+      background: transparent; border: 1px solid transparent; padding: 8px 13px; border-radius: 8px;
+      cursor: pointer; font-weight: 600; color: var(--muted); font-size: 13px;
+    }
+    nav button.active { background: var(--primary); color: #fff; }
+    .container { max-width: 1350px; margin: 16px auto; padding: 0 14px; }
+    .section { display: none; }
+    .section.active { display: block; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 16px; border: 1px solid var(--border);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04); margin-bottom: 16px;
+    }
+    .card h3 { margin-top: 0; font-size: 16px; color: var(--primary); border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .stat-val { font-size: 20px; font-weight: bold; margin: 6px 0; }
+    .usd { color: #059669; }
+    .syp { color: #1d4ed8; }
+    .exp { color: #dc2626; }
+    .form-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+    .form-group { flex: 1; min-width: 145px; display: flex; flex-direction: column; gap: 4px; }
+    label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    input, select { padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    .btn {
+      padding: 9px 14px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-warn { background: var(--warning); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-outline { background: #fff; border: 1px solid #cbd5e1; color: var(--text); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px; border-bottom: 1px solid var(--border); text-align: right; }
+    th { background: #f8fafc; color: var(--primary); font-weight: 700; }
+    #subAlertBanner {
+      display: none; background: #fef2f2; border: 2px solid var(--danger); color: #991b1b;
+      padding: 12px 16px; border-radius: 10px; margin-bottom: 14px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-icon">م</div>
+    <div>
+      <div style="font-weight:bold; font-size:17px;">مخزن برو — نسخة المستخدمين</div>
+      <div style="font-size:11px; color:#cbd5e1;">واجهة التاجر والكاشير • بدون لوحة إدارة</div>
+    </div>
+  </div>
+  <div class="status-bar">
+    <span id="liveClock" style="background:rgba(255,255,255,0.1); padding:4px 10px; border-radius:6px;">--:--:--</span>
+    <span class="badge badge-green" id="userPlanBadge">تجريبي 30 يوم</span>
+    <select id="storeRoleSelect" onchange="switchStoreRole(this.value)" style="padding:4px 8px; font-size:12px; border-radius:6px;">
+      <option value="manager">صاحب المتجر</option>
+      <option value="worker">عامل / بائع</option>
+    </select>
+  </div>
+</header>
+
+<nav>
+  <button class="active" onclick="showTab('pos', this)">🛒 البيع والباركود</button>
+  <button onclick="showTab('inventory', this)">📦 الجرد والتراكمي</button>
+  <button onclick="showTab('purchases', this)">📥 المشتريات</button>
+  <button onclick="showTab('vault', this)">🏦 الخزنة والزبائن</button>
+  <button onclick="showTab('expenses', this)">💸 النفقات</button>
+  <button onclick="showTab('reports', this)">📊 النتائج والإكسل</button>
+  <button onclick="showTab('fx', this)">💱 العملات</button>
+  <button onclick="showTab('subscription', this)">💎 الاشتراك والنسخ</button>
+  <button onclick="showTab('guide', this)">📘 الوصف والتعليمات</button>
+</nav>
+
+<div class="container">
+  <div id="subAlertBanner">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+      <div>
+        <strong>⚠️ تنبيه الباقة:</strong>
+        <span>مبيعاتك وصلت إلى مستوى يتطلب الترقية للباقة التالية. توقف البرنامج عن فوترة حساباتك مؤقتاً، ويمكنك تصدير كافة بياناتك من الجوال فوراً.</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-accent" onclick="exportFullExcel()">📥 تصدير الإكسل للجوال</button>
+        <button class="btn btn-primary" onclick="showTab('subscription', document.querySelectorAll('nav button')[7])">💳 بيانات الدفع والترقية</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. البيع والباركود -->
+  <section id="pos" class="section active">
+    <div class="grid-4">
+      <div class="card"><label>مبيعات اليوم (دولار كامل)</label><div class="stat-val usd" id="statSalesUSD">$0.00</div></div>
+      <div class="card"><label>مبيعات اليوم (ليرة كاملة)</label><div class="stat-val syp" id="statSalesSYP">0 ل.س</div></div>
+      <div class="card"><label>نفقات اليوم (دولار / ليرة)</label><div class="stat-val exp" style="font-size:15px;" id="statExpBoth">$0.00 | 0 ل.س</div></div>
+      <div class="card"><label>سعر الصرف المرجعي</label><div class="stat-val" style="font-size:17px;" id="statFxRate">1$ = 15,000 ل.س</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>مسح الباركود أو الإدخال اليدوي / الوزن</h3>
+        <div class="form-row">
+          <div class="form-group" style="flex:2;"><label>الباركود أو اسم الصنف</label><input type="text" id="barcodeInput" placeholder="مثال: 6221001 أو 6221002..." onkeydown="if(event.key==='Enter') scanOrAddProduct()" /></div>
+          <div class="form-group"><label>الكمية / الوزن (كغ)</label><input type="number" id="scanQty" value="1" step="0.001" min="0.001" /></div>
+          <div class="form-group" style="justify-content:flex-end;"><button class="btn btn-primary" onclick="scanOrAddProduct()">➕ إضافة</button></div>
+        </div>
+        <hr style="border:0; border-top:1px dashed var(--border); margin:10px 0;" />
+        <label style="color:var(--primary);">إدخال يدوي (بدون باركود أو بالوزن):</label>
+        <div class="form-row" style="margin-top:6px;">
+          <div class="form-group"><input type="text" id="manualName" placeholder="اسم السلعة" /></div>
+          <div class="form-group"><select id="manualUnit"><option value="piece">قطعة</option><option value="weight">وزن (كغ)</option></select></div>
+          <div class="form-group"><input type="number" id="manualQty" placeholder="العدد/الوزن" step="0.001" /></div>
+          <div class="form-group"><input type="number" id="manualCost" placeholder="سعر الشراء" step="0.01" /></div>
+          <div class="form-group"><input type="number" id="manualSell" placeholder="سعر المبيع" step="0.01" /></div>
+          <button class="btn btn-outline" onclick="addManualCartItem()">إضافة يدوية</button>
+        </div>
+        <div id="quickProductsList" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:8px;">
+          <h3 style="border:0; margin:0; padding:0;">🧾 الفاتورة الحالية</h3>
+          <select id="invoiceCurrency" onchange="renderCart()">
+            <option value="USD">فاتورة كاملة بالدولار (USD)</option>
+            <option value="SYP">فاتورة كاملة بالليرة (SYP)</option>
+          </select>
+        </div>
+        <div class="form-row" style="margin-top:10px;">
+          <div class="form-group"><label>الزبون</label><input type="text" id="invoiceCustomer" placeholder="زبون نقدي أو اسم الزبون..." /></div>
+          <div class="form-group"><label>الدفع</label><select id="invoicePayment"><option value="cash">نقدي (للخزنة)</option><option value="credit">آجل (دين)</option></select></div>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>الصنف</th><th>النوع</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th>حذف</th></tr></thead><tbody id="cartBody"></tbody></table>
+        </div>
+        <div style="margin-top:12px; background:#f8fafc; padding:12px; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
+          <div><small style="color:var(--muted);">الإجمالي المستقل:</small><div style="font-size:20px; font-weight:bold;" id="cartTotalDisplay">$0.00</div></div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-outline" onclick="state.cart=[]; renderCart();">مسح</button>
+            <button class="btn btn-accent" id="btnCheckout" onclick="completeSale()">✅ اعتماد الفاتورة</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. الجرد والتراكمي -->
+  <section id="inventory" class="section">
+    <div class="card">
+      <h3>➕ تعريف صنف جديد في المستودع</h3>
+      <div class="form-row">
+        <div class="form-group"><label>الباركود</label><input type="text" id="prodBarcode" placeholder="اختياري" /></div>
+        <div class="form-group"><label>اسم الصنف</label><input type="text" id="prodName" placeholder="اسم المادة..." /></div>
+        <div class="form-group"><label>النوع</label><select id="prodUnit"><option value="piece">قطعة</option><option value="weight">وزن (كغ)</option></select></div>
+        <div class="form-group"><label>العملة</label><select id="prodCurrency"><option value="USD">USD</option><option value="SYP">SYP</option></select></div>
+        <div class="form-group manager-only"><label>سعر الشراء</label><input type="number" id="prodCost" step="0.01" /></div>
+        <div class="form-group"><label>سعر المبيع</label><input type="number" id="prodSell" step="0.01" /></div>
+        <div class="form-group"><label>الكمية</label><input type="number" id="prodQty" step="0.001" /></div>
+        <div class="form-group"><label>حد النواقص</label><input type="number" id="prodMin" value="5" /></div>
+        <div class="form-group" style="justify-content:flex-end;"><button class="btn btn-primary" onclick="addProduct()">حفظ</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+        <h3 style="border:0; margin:0; padding:0;">📋 الجرد التراكمي (المُجرد سابقاً + الجديد + المباع + المتبقي)</h3>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-outline" onclick="setInvFilter('all')">الكل</button>
+          <button class="btn btn-outline" onclick="setInvFilter('counted')">مُجرد سابقاً</button>
+          <button class="btn btn-outline" onclick="setInvFilter('pending')">بانتظار الجرد</button>
+          <button class="btn btn-warn" onclick="setInvFilter('low')">أوشك على النفاد</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>الباركود</th><th>الصنف</th><th>النوع</th><th>العملة</th>
+              <th class="manager-only">التكلفة</th><th>المبيع</th><th>مُجرد سابقاً</th>
+              <th>الوارد الجديد</th><th>المباع</th><th>المتبقي بالمحل</th><th>الحالة</th><th>اعتماد</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. المشتريات -->
+  <section id="purchases" class="section">
+    <div class="card">
+      <h3>📥 إدخال مشتريات للمستودع (بالباركود أو يدوياً)</h3>
+      <div class="form-row">
+        <div class="form-group"><label>الباركود أو اسم الصنف</label><input type="text" id="purSearch" /></div>
+        <div class="form-group"><label>المورد</label><input type="text" id="purSupplier" /></div>
+        <div class="form-group"><label>الكمية/الوزن</label><input type="number" id="purQty" step="0.001" value="1" /></div>
+        <div class="form-group"><label>سعر الشراء</label><input type="number" id="purCost" step="0.01" /></div>
+        <div class="form-group"><label>العملة</label><select id="purCurrency"><option value="USD">دولار (USD)</option><option value="SYP">ليرة (SYP)</option></select></div>
+        <div class="form-group"><label>السداد</label><select id="purPayType"><option value="cash">نقدي من الخزنة</option><option value="credit">آجل للمورد</option></select></div>
+        <div class="form-group" style="justify-content:flex-end;"><button class="btn btn-primary" onclick="recordPurchase()">➕ ترحيل</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. الخزنة والزبائن -->
+  <section id="vault" class="section">
+    <div class="grid-2">
+      <div class="card">
+        <h3>🏦 رصيد الخزنة الفعلي</h3>
+        <div class="grid-2" style="grid-template-columns:1fr 1fr;">
+          <div style="background:#ecfdf5; padding:12px; border-radius:8px;"><label>خزنة الدولار</label><div class="stat-val usd" id="vaultUSD">$0.00</div></div>
+          <div style="background:#eff6ff; padding:12px; border-radius:8px;"><label>خزنة الليرة</label><div class="stat-val syp" id="vaultSYP">0 ل.س</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>💳 تسجيل دفعة (قبض من زبون / دفع لمورد)</h3>
+        <div class="form-row">
+          <div class="form-group"><label>الاسم</label><input type="text" id="debtPerson" /></div>
+          <div class="form-group"><label>النوع</label><select id="debtType"><option value="receive">قبض من زبون</option><option value="pay">دفع لمورد</option></select></div>
+          <div class="form-group"><label>المبلغ</label><input type="number" id="debtAmount" step="0.01" /></div>
+          <div class="form-group"><label>العملة</label><select id="debtCurrency"><option value="USD">USD</option><option value="SYP">SYP</option></select></div>
+          <button class="btn btn-accent" onclick="recordDebtPayment()">حفظ</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>👥 مراقبة حركة الزبائن والموردين والديون</h3>
+      <div class="table-wrap">
+        <table><thead><tr><th>الاسم</th><th>الفئة</th><th>الحركات</th><th>رصيد USD</th><th>رصيد SYP</th><th>آخر توقيت</th></tr></thead><tbody id="customersBody"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. النفقات -->
+  <section id="expenses" class="section">
+    <div class="card">
+      <h3>💸 النفقات التشغيلية والرواتب ومستلزمات المحل (USD / SYP)</h3>
+      <div class="form-row">
+        <div class="form-group"><label>البند</label><select id="expCategory"><option value="رواتب عمال">رواتب عمال</option><option value="إيجار ومولدة">إيجار ومولدة</option><option value="مستلزمات المحل">مستلزمات المحل</option><option value="نفقات أخرى">نفقات أخرى</option></select></div>
+        <div class="form-group" style="flex:2;"><label>البيان</label><input type="text" id="expNote" /></div>
+        <div class="form-group"><label>المبلغ</label><input type="number" id="expAmount" step="0.01" /></div>
+        <div class="form-group"><label>العملة</label><select id="expCurrency"><option value="USD">USD</option><option value="SYP">SYP</option></select></div>
+        <div class="form-group" style="justify-content:flex-end;"><button class="btn btn-danger" onclick="addExpense()">إضافة نفقة</button></div>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>التاريخ والوقت</th><th>البند</th><th>البيان</th><th>المبلغ</th><th>العملة</th></tr></thead><tbody id="expensesBody"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. النتائج والإكسل -->
+  <section id="reports" class="section">
+    <div class="card">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+        <h3 style="border:0; margin:0; padding:0;">📊 التقارير اليومية والفورية وتصدير الإكسل المقسم</h3>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <input type="date" id="repFrom" /><span>إلى</span><input type="date" id="repTo" />
+          <button class="btn btn-outline" onclick="renderReports()">تحديث</button>
+          <button class="btn btn-accent" onclick="exportFullExcel()">📥 تصدير Excel (7 أوراق)</button>
+          <button class="btn btn-primary" onclick="shareWhatsAppSummary()">📲 إرسال ملخص واتساب</button>
+        </div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card" style="border-top:4px solid #059669;">
+        <h3>🇺🇸 نتيجة الدولار المستقلة (Result_USD)</h3>
+        <table>
+          <tr><td>مبيعات الدولار</td><td class="usd" id="resUsdSales">$0.00</td></tr>
+          <tr><td>(-) تكلفة المباع (USD)</td><td id="resUsdCogs">$0.00</td></tr>
+          <tr><td>(-) مشتريات الدولار</td><td id="resUsdPurchases">$0.00</td></tr>
+          <tr><td>(-) نفقات ورواتب الدولار</td><td class="exp" id="resUsdExpenses">$0.00</td></tr>
+          <tr style="background:#ecfdf5; font-weight:bold;"><td>صافي النتيجة بالدولار</td><td class="usd" id="resUsdNet">$0.00</td></tr>
+        </table>
+      </div>
+      <div class="card" style="border-top:4px solid #1d4ed8;">
+        <h3>🇸🇾 نتيجة الليرة السورية المستقلة (Result_SYP)</h3>
+        <table>
+          <tr><td>مبيعات الليرة</td><td class="syp" id="resSypSales">0 ل.س</td></tr>
+          <tr><td>(-) تكلفة المباع (SYP)</td><td id="resSypCogs">0 ل.س</td></tr>
+          <tr><td>(-) مشتريات الليرة</td><td id="resSypPurchases">0 ل.س</td></tr>
+          <tr><td>(-) نفقات ورواتب الليرة</td><td class="exp" id="resSypExpenses">0 ل.س</td></tr>
+          <tr style="background:#eff6ff; font-weight:bold;"><td>صافي النتيجة بالليرة</td><td class="syp" id="resSypNet">0 ل.س</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. مراقبة العملات -->
+  <section id="fx" class="section">
+    <div class="card">
+      <h3>💱 مراقبة أسعار العملات أمام الدولار والليرة السورية</h3>
+      <div class="form-row">
+        <div class="form-group"><label>1 USD = ? SYP</label><input type="number" id="fxUsdSyp" value="15000" /></div>
+        <div class="form-group"><label>1 EUR = ? USD</label><input type="number" id="fxEurUsd" step="0.01" value="1.08" /></div>
+        <div class="form-group" style="justify-content:flex-end;"><button class="btn btn-primary" onclick="updateFxRates()">تحديث الأسعار</button></div>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>العملة</th><th>أمام الدولار (USD)</th><th>أمام الليرة (SYP)</th><th>آخر تحديث</th></tr></thead><tbody id="fxTableBody"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. الاشتراك والنسخ الاحتياطية -->
+  <section id="subscription" class="section">
+    <div class="grid-2">
+      <div class="card">
+        <h3>💎 حالة الباقة وطرق الدفع</h3>
+        <p style="font-size:13px; color:var(--muted);">أول 30 يوماً مجانية بالكامل، ثم تتدرج الباقات حسب حجم المبيع والفواتير. الدفع متاح عبر شام كاش والبطاقات البنكية المعتمدة.</p>
+        <div style="background:#f8fafc; padding:12px; border-radius:8px; font-size:13px; line-height:1.8;">
+          <div><strong>شام كاش:</strong> SHAM-99482100</div>
+          <div><strong>البطاقات البنكية:</strong> بوابة الدفع المعتمدة</div>
+        </div>
+        <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-warn" onclick="state.locked=true; saveState();">محاكاة توقف الفوترة (اختبار)</button>
+          <button class="btn btn-accent" onclick="state.locked=false; saveState();">إعادة تفعيل الفوترة</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>💾 النسخ الاحتياطية لبيانات المتجر</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="downloadBackup()">⬇️ تحميل نسخة احتياطية</button>
+          <label class="btn btn-outline" style="cursor:pointer;">
+            ⬆️ استعادة نسخة احتياطية
+            <input type="file" accept=".json" style="display:none;" onchange="restoreBackup(event)" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. الوصف والتعليمات -->
+  <section id="guide" class="section">
+    <div class="grid-2">
+      <div class="card">
+        <h3>📌 مختصر وصف البرنامج</h3>
+        <p style="line-height:1.8; font-size:14px;">مخزن برو يضبط البيع بالباركود والأوزان والإدخال اليدوي، ويفصل نتائج الدولار والليرة السورية في جدولين مستقلين، ويدعم الجرد التراكمي وتصدير الإكسل المقسّم إلى 7 أوراق.</p>
+      </div>
+      <div class="card">
+        <h3>📖 مختصر التعليمات</h3>
+        <p style="line-height:1.8; font-size:14px;">اختر عملة الفاتورة بوضوح، راقب المباع والمتبقي في الجرد، وصدّر تقريرك أو نسختك الاحتياطية في أي وقت.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const userDefault = {
+    role: 'manager', locked: false, usedInvoices: 0, maxInvoices: 500,
+    fx: { usdToSyp: 15000, eurToUsd: 1.08, updatedAt: new Date().toLocaleTimeString('ar-SY') },
+    products: [
+      { barcode: '6221001', name: 'زيت نباتي 1 لتر', unit: 'piece', currency: 'USD', cost: 1.8, sell: 2.2, prevCounted: 30, newIn: 20, sold: 12, stock: 38, min: 10, status: 'counted' },
+      { barcode: '6221002', name: 'سكر أبيض (وزن)', unit: 'weight', currency: 'SYP', cost: 11000, sell: 13500, prevCounted: 50, newIn: 50, sold: 35.5, stock: 64.5, min: 15, status: 'counted' }
+    ],
+    cart: [], invoices: [], purchases: [], expenses: [], customers: {}, vault: { usd: 500, syp: 2500000 }
+  };
+  let state = JSON.parse(localStorage.getItem('makhzan_pro_user_only_v1')) || userDefault;
+  let invFilter = 'all';
+
+  function saveState() { localStorage.setItem('makhzan_pro_user_only_v1', JSON.stringify(state)); updateStats(); }
+  setInterval(() => {
+    const now = new Date();
+    document.getElementById('liveClock').textContent = now.toLocaleDateString('en-CA') + ' | ' + now.toLocaleTimeString('en-US');
+  }, 1000);
+
+  function showTab(id, btn) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    if (btn) btn.classList.add('active');
+    renderAll();
+  }
+
+  function switchStoreRole(r) {
+    state.role = r;
+    document.querySelectorAll('.manager-only').forEach(el => el.style.display = (r === 'manager') ? '' : 'none');
+    saveState(); renderInventory();
+  }
+
+  function scanOrAddProduct() {
+    if (state.locked) return alert('توقفت الفوترة مؤقتاً؛ يمكنك تصدير بياناتك أو الترقية.');
+    const q = document.getElementById('barcodeInput').value.trim();
+    const qty = parseFloat(document.getElementById('scanQty').value) || 1;
+    const p = state.products.find(x => x.barcode === q || x.name.includes(q));
+    if (!p) return alert('الصنف غير موجود.');
+    const invCurr = document.getElementById('invoiceCurrency').value;
+    let price = p.sell, cost = p.cost;
+    if (p.currency !== invCurr) {
+      price = invCurr === 'SYP' ? p.sell * state.fx.usdToSyp : +(p.sell / state.fx.usdToSyp).toFixed(2);
+      cost = invCurr === 'SYP' ? p.cost * state.fx.usdToSyp : +(p.cost / state.fx.usdToSyp).toFixed(2);
+    }
+    state.cart.push({ barcode: p.barcode, name: p.name, unit: p.unit, qty, cost, price, isManual: false });
+    document.getElementById('barcodeInput').value = ''; renderCart();
+  }
+
+  function addManualCartItem() {
+    if (state.locked) return alert('توقفت الفوترة مؤقتاً.');
+    const name = document.getElementById('manualName').value.trim();
+    const unit = document.getElementById('manualUnit').value;
+    const qty = parseFloat(document.getElementById('manualQty').value);
+    const cost = parseFloat(document.getElementById('manualCost').value) || 0;
+    const sell = parseFloat(document.getElementById('manualSell').value);
+    if (!name || !qty || !sell) return alert('أدخل الاسم والكمية/الوزن وسعر المبيع.');
+    state.cart.push({ barcode: 'MANUAL', name, unit, qty, cost, price: sell, isManual: true });
+    renderCart();
+  }
+
+  function renderCart() {
+    const tbody = document.getElementById('cartBody');
+    const curr = document.getElementById('invoiceCurrency').value;
+    tbody.innerHTML = ''; let total = 0;
+    state.cart.forEach((item, idx) => {
+      const sub = item.qty * item.price; total += sub;
+      tbody.innerHTML += `<tr><td>${item.name}</td><td>${item.unit==='weight'?'وزن':'قطعة'}</td><td>${item.qty}</td><td>${formatMoney(item.price,curr)}</td><td><strong>${formatMoney(sub,curr)}</strong></td><td><button class="btn btn-danger" style="padding:3px 7px;" onclick="state.cart.splice(${idx},1); renderCart();">✕</button></td></tr>`;
+    });
+    document.getElementById('cartTotalDisplay').textContent = formatMoney(total, curr);
+  }
+
+  function completeSale() {
+    if (state.locked) return alert('توقفت الفوترة مؤقتاً.');
+    if (!state.cart.length) return alert('السلة فارغة.');
+    const curr = document.getElementById('invoiceCurrency').value;
+    const customer = document.getElementById('invoiceCustomer').value.trim() || 'زبون نقدي';
+    const payment = document.getElementById('invoicePayment').value;
+    const ts = new Date().toLocaleDateString('en-CA') + ' ' + new Date().toLocaleTimeString('en-US');
+    let total = 0, cost = 0;
+    state.cart.forEach(item => {
+      total += item.qty * item.price; cost += item.qty * item.cost;
+      if (!item.isManual) {
+        const p = state.products.find(x => x.barcode === item.barcode);
+        if (p) { p.sold = +(p.sold + item.qty).toFixed(3); p.stock = +(p.stock - item.qty).toFixed(3); }
+      }
+    });
+    state.invoices.unshift({ id: 'INV-'+(1001+state.invoices.length), timestamp: ts, dateOnly: new Date().toLocaleDateString('en-CA'), currency: curr, total, cost, profit: total-cost, customer, payment });
+    if (!state.customers[customer]) state.customers[customer] = { type: 'زبون', count: 0, usd: 0, syp: 0, lastSeen: ts };
+    state.customers[customer].count++; state.customers[customer].lastSeen = ts;
+    if (payment === 'cash') { if (curr==='USD') state.vault.usd += total; else state.vault.syp += total; }
+    else { if (curr==='USD') state.customers[customer].usd += total; else state.customers[customer].syp += total; }
+    state.usedInvoices++;
+    state.cart = []; saveState(); renderAll();
+  }
+
+  function addProduct() {
+    const barcode = document.getElementById('prodBarcode').value.trim() || ('622'+Math.floor(1000+Math.random()*9000));
+    const name = document.getElementById('prodName').value.trim();
+    const unit = document.getElementById('prodUnit').value;
+    const currency = document.getElementById('prodCurrency').value;
+    const cost = parseFloat(document.getElementById('prodCost').value) || 0;
+    const sell = parseFloat(document.getElementById('prodSell').value) || 0;
+    const qty = parseFloat(document.getElementById('prodQty').value) || 0;
+    const min = parseFloat(document.getElementById('prodMin').value) || 5;
+    if (!name || !sell) return alert('أدخل اسم الصنف وسعر المبيع.');
+    state.products.push({ barcode, name, unit, currency, cost, sell, prevCounted: 0, newIn: qty, sold: 0, stock: qty, min, status: 'pending' });
+    saveState(); renderAll();
+  }
+
+  function setInvFilter(f) { invFilter = f; renderInventory(); }
+  function reconcileItem(i) { state.products[i].prevCounted = state.products[i].stock; state.products[i].newIn = 0; state.products[i].status = 'counted'; saveState(); renderInventory(); }
+
+  function renderInventory() {
+    const isMgr = state.role === 'manager';
+    const tbody = document.getElementById('inventoryBody');
+    const quick = document.getElementById('quickProductsList');
+    tbody.innerHTML = ''; quick.innerHTML = '';
+    state.products.forEach((p, idx) => {
+      quick.innerHTML += `<button class="btn btn-outline" style="font-size:11px; padding:4px 8px;" onclick="document.getElementById('barcodeInput').value='${p.barcode}'; scanOrAddProduct();">${p.name}</button>`;
+      if (invFilter === 'counted' && p.status !== 'counted') return;
+      if (invFilter === 'pending' && p.status !== 'pending') return;
+      if (invFilter === 'low' && p.stock > p.min) return;
+      tbody.innerHTML += `<tr>
+        <td>${p.barcode}</td><td><strong>${p.name}</strong></td><td>${p.unit==='weight'?'وزن':'قطعة'}</td><td>${p.currency}</td>
+        <td class="manager-only" style="display:${isMgr?'':'none'}">${isMgr ? formatMoney(p.cost,p.currency) : '***'}</td>
+        <td>${formatMoney(p.sell,p.currency)}</td><td>${p.prevCounted}</td><td>${p.newIn}</td>
+        <td style="color:#059669; font-weight:bold;">${p.sold}</td><td style="font-weight:bold;">${p.stock}</td>
+        <td>${p.status==='counted'?'مُجرد سابقاً':'جديد'}</td>
+        <td><button class="btn btn-outline" style="padding:3px 7px; font-size:11px;" onclick="reconcileItem(${idx})">اعتماد</button></td>
+      </tr>`;
+    });
+  }
+
+  function recordPurchase() {
+    const q = document.getElementById('purSearch').value.trim();
+    const supplier = document.getElementById('purSupplier').value.trim() || 'مورد';
+    const qty = parseFloat(document.getElementById('purQty').value) || 0;
+    const cost = parseFloat(document.getElementById('purCost').value) || 0;
+    const curr = document.getElementById('purCurrency').value;
+    const payType = document.getElementById('purPayType').value;
+    if (!q || !qty || !cost) return alert('أدخل البيانات كاملة.');
+    let p = state.products.find(x => x.barcode === q || x.name.includes(q));
+    if (p) { p.newIn = +(p.newIn + qty).toFixed(3); p.stock = +(p.stock + qty).toFixed(3); p.cost = cost; }
+    else state.products.push({ barcode: '622'+Math.floor(1000+Math.random()*9000), name: q, unit: 'piece', currency: curr, cost, sell: +(cost*1.25).toFixed(2), prevCounted: 0, newIn: qty, sold: 0, stock: qty, min: 5, status: 'pending' });
+    const total = qty * cost;
+    const ts = new Date().toLocaleDateString('en-CA') + ' ' + new Date().toLocaleTimeString('en-US');
+    state.purchases.unshift({ id: 'PUR-'+(101+state.purchases.length), timestamp: ts, dateOnly: new Date().toLocaleDateString('en-CA'), item: p?p.name:q, supplier, qty, cost, total, currency: curr });
+    if (payType === 'cash') { if (curr==='USD') state.vault.usd -= total; else state.vault.syp -= total; }
+    saveState(); renderAll();
+  }
+
+  function recordDebtPayment() {
+    const person = document.getElementById('debtPerson').value.trim();
+    const type = document.getElementById('debtType').value;
+    const amount = parseFloat(document.getElementById('debtAmount').value) || 0;
+    const curr = document.getElementById('debtCurrency').value;
+    if (!person || !amount) return;
+    const ts = new Date().toLocaleDateString('en-CA') + ' ' + new Date().toLocaleTimeString('en-US');
+    if (!state.customers[person]) state.customers[person] = { type: type==='receive'?'زبون':'مورد', count: 0, usd: 0, syp: 0, lastSeen: ts };
+    state.customers[person].lastSeen = ts;
+    if (type==='receive') { if (curr==='USD') { state.vault.usd+=amount; state.customers[person].usd-=amount; } else { state.vault.syp+=amount; state.customers[person].syp-=amount; } }
+    else { if (curr==='USD') { state.vault.usd-=amount; state.customers[person].usd+=amount; } else { state.vault.syp-=amount; state.customers[person].syp+=amount; } }
+    saveState(); renderAll();
+  }
+
+  function addExpense() {
+    const category = document.getElementById('expCategory').value;
+    const note = document.getElementById('expNote').value.trim() || '-';
+    const amount = parseFloat(document.getElementById('expAmount').value) || 0;
+    const currency = document.getElementById('expCurrency').value;
+    if (!amount) return;
+    const ts = new Date().toLocaleDateString('en-CA') + ' ' + new Date().toLocaleTimeString('en-US');
+    state.expenses.unshift({ timestamp: ts, dateOnly: new Date().toLocaleDateString('en-CA'), category, note, amount, currency });
+    if (currency==='USD') state.vault.usd -= amount; else state.vault.syp -= amount;
+    saveState(); renderAll();
+  }
+
+  function computeFinancials() {
+    const from = document.getElementById('repFrom').value;
+    const to = document.getElementById('repTo').value;
+    const ok = (d) => (!from || d >= from) && (!to || d <= to);
+    const invs = state.invoices.filter(i => ok(i.dateOnly));
+    const purs = state.purchases.filter(p => ok(p.dateOnly));
+    const exps = state.expenses.filter(e => ok(e.dateOnly));
+    const usdSales = invs.filter(i=>i.currency==='USD').reduce((a,b)=>a+b.total,0);
+    const usdCogs = invs.filter(i=>i.currency==='USD').reduce((a,b)=>a+b.cost,0);
+    const usdPur = purs.filter(p=>p.currency==='USD').reduce((a,b)=>a+b.total,0);
+    const usdExp = exps.filter(e=>e.currency==='USD').reduce((a,b)=>a+b.amount,0);
+    const sypSales = invs.filter(i=>i.currency==='SYP').reduce((a,b)=>a+b.total,0);
+    const sypCogs = invs.filter(i=>i.currency==='SYP').reduce((a,b)=>a+b.cost,0);
+    const sypPur = purs.filter(p=>p.currency==='SYP').reduce((a,b)=>a+b.total,0);
+    const sypExp = exps.filter(e=>e.currency==='SYP').reduce((a,b)=>a+b.amount,0);
+    return {
+      invs, purs, exps,
+      usd: { sales: usdSales, cogs: usdCogs, pur: usdPur, exp: usdExp, net: usdSales - usdCogs - usdExp },
+      syp: { sales: sypSales, cogs: sypCogs, pur: sypPur, exp: sypExp, net: sypSales - sypCogs - sypExp }
+    };
+  }
+
+  function renderReports() {
+    const f = computeFinancials();
+    document.getElementById('resUsdSales').textContent = formatMoney(f.usd.sales, 'USD');
+    document.getElementById('resUsdCogs').textContent = formatMoney(f.usd.cogs, 'USD');
+    document.getElementById('resUsdPurchases').textContent = formatMoney(f.usd.pur, 'USD');
+    document.getElementById('resUsdExpenses').textContent = formatMoney(f.usd.exp, 'USD');
+    document.getElementById('resUsdNet').textContent = formatMoney(f.usd.net, 'USD');
+    document.getElementById('resSypSales').textContent = formatMoney(f.syp.sales, 'SYP');
+    document.getElementById('resSypCogs').textContent = formatMoney(f.syp.cogs, 'SYP');
+    document.getElementById('resSypPurchases').textContent = formatMoney(f.syp.pur, 'SYP');
+    document.getElementById('resSypExpenses').textContent = formatMoney(f.syp.exp, 'SYP');
+    document.getElementById('resSypNet').textContent = formatMoney(f.syp.net, 'SYP');
+  }
+
+  function exportFullExcel() {
+    const f = computeFinancials();
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
+      { البند: 'مبيعات الدولار', القيمة: f.usd.sales }, { البند: 'تكلفة المباع (USD)', القيمة: f.usd.cogs },
+      { البند: 'مشتريات الدولار', القيمة: f.usd.pur }, { البند: 'نفقات الدولار', القيمة: f.usd.exp },
+      { البند: 'صافي النتيجة بالدولار', القيمة: f.usd.net }
+    ]), '1_نتيجة_الدولار');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
+      { البند: 'مبيعات الليرة', القيمة: f.syp.sales }, { البند: 'تكلفة المباع (SYP)', القيمة: f.syp.cogs },
+      { البند: 'مشتريات الليرة', القيمة: f.syp.pur }, { البند: 'نفقات الليرة', القيمة: f.syp.exp },
+      { البند: 'صافي النتيجة بالليرة', القيمة: f.syp.net }
+    ]), '2_نتيجة_الليرة');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(f.invs), '3_المبيعات');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(f.purs), '4_المشتريات');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(f.exps), '5_النفقات');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.entries(state.customers).map(([k,v])=>({الاسم:k,...v}))), '6_الزبائن_والديون');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.products), '7_الجرد_والمتبقي');
+    XLSX.writeFile(wb, `MakhzanPro_User_${new Date().toLocaleDateString('en-CA')}.xlsx`);
+  }
+
+  function shareWhatsAppSummary() {
+    const f = computeFinancials();
+    const txt = `مخزن برو - تقرير اليوم:\nدولار: مبيعات ${formatMoney(f.usd.sales,'USD')} | نفقات ${formatMoney(f.usd.exp,'USD')} | صافي ${formatMoney(f.usd.net,'USD')}\nليرة: مبيعات ${formatMoney(f.syp.sales,'SYP')} | نفقات ${formatMoney(f.syp.exp,'SYP')} | صافي ${formatMoney(f.syp.net,'SYP')}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
+  }
+
+  function updateFxRates() {
+    state.fx.usdToSyp = parseFloat(document.getElementById('fxUsdSyp').value) || 15000;
+    state.fx.eurToUsd = parseFloat(document.getElementById('fxEurUsd').value) || 1.08;
+    state.fx.updatedAt = new Date().toLocaleTimeString('ar-SY');
+    saveState(); renderFx();
+  }
+
+  function renderFx() {
+    document.getElementById('fxTableBody').innerHTML = `
+      <tr><td>الدولار (USD)</td><td class="usd">1.00 USD</td><td class="syp">${state.fx.usdToSyp.toLocaleString()} SYP</td><td>${state.fx.updatedAt}</td></tr>
+      <tr><td>اليورو (EUR)</td><td class="usd">${state.fx.eurToUsd} USD</td><td class="syp">${Math.round(state.fx.eurToUsd*state.fx.usdToSyp).toLocaleString()} SYP</td><td>${state.fx.updatedAt}</td></tr>
+    `;
+  }
+
+  function downloadBackup() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `MakhzanPro_StoreBackup_${new Date().toLocaleDateString('en-CA')}.json`; a.click();
+  }
+
+  function restoreBackup(e) {
+    const file = e.target.files[0]; if (!file) return;
+    const r = new FileReader(); r.onload = () => { state = JSON.parse(r.result); saveState(); renderAll(); };
+    r.readAsText(file);
+  }
+
+  function formatMoney(v, c) { return c === 'USD' ? '$' + Number(v || 0).toFixed(2) : Math.round(Number(v || 0)).toLocaleString() + ' ل.س'; }
+
+  function updateStats() {
+    const f = computeFinancials();
+    document.getElementById('statSalesUSD').textContent = formatMoney(f.usd.sales, 'USD');
+    document.getElementById('statSalesSYP').textContent = formatMoney(f.syp.sales, 'SYP');
+    document.getElementById('statExpBoth').textContent = `${formatMoney(f.usd.exp, 'USD')} | ${formatMoney(f.syp.exp, 'SYP')}`;
+    document.getElementById('statFxRate').textContent = `1$ = ${state.fx.usdToSyp.toLocaleString()} ل.س`;
+    document.getElementById('vaultUSD').textContent = formatMoney(state.vault.usd, 'USD');
+    document.getElementById('vaultSYP').textContent = formatMoney(state.vault.syp, 'SYP');
+    document.getElementById('userPlanBadge').textContent = `تجريبي 30 يوم (${state.usedInvoices}/${state.maxInvoices})`;
+    document.getElementById('subAlertBanner').style.display = state.locked ? 'block' : 'none';
+    document.getElementById('btnCheckout').disabled = state.locked;
+  }
+
+  function renderAll() {
+    renderCart(); renderInventory(); renderReports(); renderFx(); updateStats();
+    document.getElementById('customersBody').innerHTML = Object.entries(state.customers).map(([k,v]) =>
+      `<tr><td>${k}</td><td>${v.type}</td><td>${v.count}</td><td class="usd">${formatMoney(v.usd,'USD')}</td><td class="syp">${formatMoney(v.syp,'SYP')}</td><td>${v.lastSeen}</td></tr>`
+    ).join('');
+    document.getElementById('expensesBody').innerHTML = state.expenses.map(e =>
+      `<tr><td>${e.timestamp}</td><td>${e.category}</td><td>${e.note}</td><td class="exp">${formatMoney(e.amount,e.currency)}</td><td>${e.currency}</td></tr>`
+    ).join('');
+  }
+
+  renderAll();
+</script>
+</body>
+</html>
