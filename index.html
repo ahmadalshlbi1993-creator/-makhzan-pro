@@ -7,6 +7,7 @@
   <title>تاجر برو | نظام المبيعات والمخزون والديون</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --sky-dark: #0369a1;
@@ -37,9 +38,12 @@
       border-radius: 8px; padding: 6px 11px; font-size: 18px; line-height: 1; cursor: pointer;
     }
     .logo-svg-wrap {
-      width: 44px; height: 44px; border-radius: 12px;
+      width: 48px; height: 48px; border-radius: 12px; overflow: hidden;
       background: rgba(255,255,255,0.14); border: 1.5px solid #fde047;
-      display: flex; align-items: center; justify-content: center;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .logo-svg-wrap img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
     }
     .brand-title { font-weight: 900; font-size: 16px; color: #fff; }
     .brand-sub { font-size: 11px; color: #fef08a; font-weight: 600; }
@@ -57,10 +61,14 @@
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px;
       border-bottom: 1px solid #38bdf8;
     }
-    .fx-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .fx-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .fx-chip {
       background: rgba(255,255,255,0.12); border: 1px solid rgba(253,224,71,0.45);
-      color: #fef9c3; padding: 3px 9px; border-radius: 6px; font-weight: 600;
+      color: #fef9c3; padding: 4px 10px; border-radius: 6px; font-weight: 700;
+    }
+    .fx-chip-fixed {
+      background: rgba(234,179,8,0.22); border: 1.5px solid #fde047;
+      color: #fff; padding: 4px 10px; border-radius: 6px; font-weight: 800;
     }
 
     nav {
@@ -134,11 +142,20 @@
     .scan-box.open { display: block; }
     .qr-area { max-width: 360px; margin: 0 auto; }
 
-    .preview-banner {
-      background: #e0f2fe; border: 1px solid #0284c7; color: #0c4a6e;
-      padding: 9px 12px; border-radius: 8px; font-size: 12.5px; margin-bottom: 10px; display: none;
+    .step-box {
+      border: 1.5px solid #7dd3fc; background: #f8fcff; border-radius: 10px; padding: 11px; margin-bottom: 10px;
     }
-    .preview-banner.show { display: block; }
+    .step-badge {
+      display: inline-block; background: #0284c7; color: #fff; font-size: 11px; font-weight: 800;
+      padding: 2px 8px; border-radius: 12px; margin-bottom: 6px;
+    }
+    .calc-box {
+      border: 1.5px solid #eab308; background: #fefce8; border-radius: 10px; padding: 12px; margin-bottom: 12px;
+    }
+    .calc-result {
+      font-size: 16px; font-weight: 900; color: #0369a1; background: #fff;
+      border: 1px solid #bae6fd; border-radius: 8px; padding: 8px 12px;
+    }
 
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(8,47,73,0.65); display: none;
@@ -154,6 +171,10 @@
     }
     .setup-block-title {
       font-weight: 800; font-size: 13px; color: #0369a1; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
+    }
+    .menu-action-tile {
+      width: 100%; text-align: right; justify-content: space-between; padding: 11px 14px;
+      border-radius: 10px; font-size: 13.5px; margin-bottom: 8px;
     }
     .notice-box {
       background: #fef9c3; border: 1px solid #eab308; color: #854d0e;
@@ -178,19 +199,9 @@
 
 <header>
   <div class="brand-area">
-    <button class="hamburger-btn" onclick="openSetupModal()" title="الضبط والخيارات">&#9776;</button>
-    <div class="logo-svg-wrap" aria-label="شعار تاجر برو">
-      <svg width="34" height="34" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect x="4" y="4" width="40" height="40" rx="11" fill="#0c4a6e" stroke="#facc15" stroke-width="2"/>
-        <rect x="10" y="13" width="2.5" height="22" rx="1" fill="#38bdf8"/>
-        <rect x="15" y="13" width="1.5" height="22" rx="1" fill="#fde047"/>
-        <rect x="19" y="13" width="3" height="22" rx="1" fill="#38bdf8"/>
-        <path d="M26 20H40" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/>
-        <path d="M33 13V34" stroke="#7dd3fc" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M26 20L23.5 27H28.5L26 20Z" fill="#facc15"/>
-        <path d="M40 20L37.5 27H42.5L40 20Z" fill="#facc15"/>
-        <path d="M28 34H38" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/>
-      </svg>
+    <button class="hamburger-btn" onclick="openSetupModal()" title="القائمة والخيارات">&#9776;</button>
+    <div class="logo-svg-wrap" id="brandLogoContainer" aria-label="شعار تاجر برو">
+      <img id="brandLogoImg" src="1797363475433.jpg" alt="شعار تاجر برو" />
     </div>
     <div>
       <div class="brand-title" id="uiBrandTitle">تاجر برو</div>
@@ -210,9 +221,7 @@
 <div class="fx-bar">
   <div class="fx-list" id="fxShortcutBar"></div>
   <div style="display:flex; gap:6px; flex-wrap:wrap;">
-    <button class="btn btn-outline" style="padding:3px 9px; font-size:11px;" onclick="showTab('currencies')">💱 العملات</button>
-    <button class="btn btn-outline" style="padding:3px 9px; font-size:11px;" onclick="showTab('guide')">📘 التعليمات</button>
-    <button class="btn btn-gold" style="padding:3px 9px; font-size:11px;" onclick="exportExcelAndShare(true)">📊 Excel + واتساب</button>
+    <button class="btn btn-gold" style="padding:4px 11px; font-size:11.5px;" onclick="showTab('currencies')">💱 العملات والحاسبة</button>
   </div>
 </div>
 
@@ -222,10 +231,9 @@
   <button data-tab="stock" onclick="showTab('stock', this)">📦 3. المخزون والجملة</button>
   <button data-tab="expenses" onclick="showTab('expenses', this)">💸 4. النفقات</button>
   <button data-tab="currencies" onclick="showTab('currencies', this)">💱 5. العملات</button>
-  <button data-tab="recovery" onclick="showTab('recovery', this)">♻️ 6. الاستعادة والنسخ وExcel</button>
+  <button data-tab="recovery" onclick="showTab('recovery', this)">♻️ 6. الاستعادة والنسخ</button>
   <button data-tab="vaultBilling" onclick="showTab('vaultBilling', this)">🏦 7. الخزنة والاشتراك وAPK</button>
-  <button data-tab="guide" onclick="showTab('guide', this)">📘 8. التعليمات وتعديلات الكود</button>
-  <button data-tab="owner" data-tab-owner="1" style="display:none;" onclick="showTab('owner', this)">🛡️ 9. سجل المالك</button>
+  <button data-tab="owner" data-tab-owner="1" style="display:none;" onclick="showTab('owner', this)">🛡️ 8. سجل المالك</button>
 </nav>
 
 <div class="container">
@@ -235,56 +243,115 @@
     <div class="grid-2">
       <div class="card">
         <h3>
-          <span>📷 مسح الباركود والبيع السريع (يعمل بدون إنترنت)</span>
-          <button class="btn btn-gold" style="padding:4px 9px; font-size:11.5px;" onclick="toggleScanner('pos')">📷 الكاميرا</button>
+          <span>📷 مسح الباركود والبيع السريع</span>
+          <button class="btn btn-gold" style="padding:5px 11px; font-size:12px;" onclick="toggleScanner('pos')">📷 فتح الكاميرا</button>
         </h3>
 
         <div id="scanBoxPos" class="scan-box">
-          <div style="font-size:12px; margin-bottom:6px;">وجّه الكاميرا نحو الباركود ليظهر الصنف فوراً</div>
+          <div style="font-size:12px; margin-bottom:6px;">وجّه الكاميرا نحو الباركود</div>
           <div id="qrPos" class="qr-area"></div>
-          <button class="btn btn-danger" style="margin-top:8px;" onclick="stopScanner('pos')">إغلاق</button>
+          <button class="btn btn-danger" style="margin-top:8px;" onclick="stopScanner('pos')">إغلاق الكاميرا</button>
         </div>
 
-        <div class="form-row">
-          <div class="form-group" style="flex:2;">
-            <label>الباركود أو اسم الصنف</label>
-            <input type="text" id="barcodeInput" placeholder="امسح أو اكتب الباركود أو اسم الصنف..." oninput="previewScannedProduct()" onkeydown="if(event.key==='Enter') addScannedToCart()" />
-          </div>
-          <div class="form-group">
-            <label>العدد أو الوزن (كغ)</label>
-            <input type="number" id="scanQty" value="1" step="0.001" min="0.001" />
-          </div>
-          <div class="form-group" style="justify-content:flex-end;">
-            <button class="btn btn-sky" onclick="addScannedToCart()">➕ إضافة</button>
+        <div class="step-box">
+          <span class="step-badge">الخطوة 1: امسح الباركود أو اكتب اسم الصنف</span>
+          <div class="form-row" style="margin-bottom:4px;">
+            <div class="form-group" style="flex:2;">
+              <label>الباركود أو اسم الصنف</label>
+              <input type="text" id="barcodeInput" placeholder="امسح الباركود بالكاميرا أو اكتبه هنا..." oninput="onBarcodeOrNameChange()" onkeydown="if(event.key==='Enter') handleBarcodeEnter()" />
+            </div>
+            <div class="form-group" style="justify-content:flex-end;">
+              <button class="btn btn-outline" onclick="openNewItemFormForCode()">➕ صنف جديد</button>
+            </div>
           </div>
         </div>
 
-        <div id="scannedPreview" class="preview-banner"></div>
+        <div id="existingItemCard" class="step-box" style="display:none; border-color:#0284c7; background:#e0f2fe;">
+          <span class="step-badge" style="background:#0369a1;">صنف مسجّل بالمخزون</span>
+          <div id="existingItemInfo" style="font-size:13px; margin-bottom:8px;"></div>
+          <div class="form-row" style="margin-bottom:0; align-items:flex-end;">
+            <div class="form-group">
+              <label>العدد أو الوزن المباع للزبون</label>
+              <input type="number" id="existingSellQty" value="1" step="0.001" min="0.001" />
+            </div>
+            <div class="form-group">
+              <button class="btn btn-sky" onclick="addExistingItemToCustomerBill()">🛒 إضافة ما تم بيعه للزبون</button>
+            </div>
+          </div>
+        </div>
 
-        <div class="auto-row">
+        <div id="newItemCard" class="step-box" style="display:none; border-color:#d97706; background:#fefce8;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <strong style="font-size:12.5px; color:#0369a1;">➕ إدخال أصناف أو أوزان جديدة (تُضاف خانة تلقائية عند الملء):</strong>
-            <button class="btn btn-outline" style="padding:3px 8px; font-size:11px;" onclick="addPosBatchRow()">+ صف إضافي</button>
+            <span class="step-badge" style="background:#b45309;">صنف جديد — أدخل البيانات ثم احفظ</span>
+            <button class="btn btn-outline" style="padding:2px 8px; font-size:11px;" onclick="closeNewItemCard()">إغلاق</button>
           </div>
-          <div id="posBatchRows"></div>
-          <div style="margin-top:6px;">
-            <button class="btn btn-gold" onclick="commitPosBatchRows()">✅ حفظ بالمخزون وإضافة للفاتورة</button>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>الباركود</label>
+              <input type="text" id="newItemCode" placeholder="يولّد تلقائياً إذا تُرك فارغاً" />
+            </div>
+            <div class="form-group">
+              <label>اسم الصنف الجديد</label>
+              <input type="text" id="newItemName" placeholder="مثال: سكر 1 كغ" />
+            </div>
+            <div class="form-group">
+              <label>نوع البيع</label>
+              <select id="newItemUnit">
+                <option value="piece">قطعة (عدد)</option>
+                <option value="weight">وزن (كغ)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>الكمية أو الوزن المضاف للمخزون</label>
+              <input type="number" id="newItemStockQty" value="1" step="0.001" min="0.001" />
+            </div>
+            <div class="form-group">
+              <label>سعر الشراء (الجملة)</label>
+              <input type="number" id="newItemBuyPrice" step="0.01" placeholder="0.00" />
+            </div>
+            <div class="form-group">
+              <label>سعر المبيع</label>
+              <input type="number" id="newItemSellPrice" step="0.01" placeholder="0.00" />
+            </div>
+            <div class="form-group">
+              <label>العملة</label>
+              <select id="newItemCurr"></select>
+            </div>
+          </div>
+
+          <div class="form-row" style="align-items:flex-end; margin-bottom:6px;">
+            <button class="btn btn-gold" onclick="saveNewItemToStockOnly()">💾 1. حفظ الصنف بالمخزون</button>
+            <span id="newItemSavedBadge" style="font-size:12px; font-weight:800; color:#0369a1;"></span>
+          </div>
+
+          <div id="sellSavedNewItemRow" class="form-row" style="display:none; background:#fff; padding:8px; border-radius:8px; border:1px solid #bae6fd; margin-bottom:0; align-items:flex-end;">
+            <div class="form-group">
+              <label>العدد أو الوزن المباع للزبون الآن</label>
+              <input type="number" id="newItemCustomerSellQty" value="1" step="0.001" min="0.001" />
+            </div>
+            <div class="form-group">
+              <button class="btn btn-sky" onclick="addSavedNewItemToCustomerBill()">🛒 2. إضافة ما تم بيعه للزبون</button>
+            </div>
           </div>
         </div>
       </div>
 
       <div class="card">
         <h3>
-          <span>🧾 الفاتورة الحالية</span>
+          <span>🧾 فاتورة الزبون الحالية</span>
           <button class="btn btn-outline" style="padding:3px 9px; font-size:11.5px;" onclick="goToCreditShortcut()">⚡ اختصار المؤجل والديون</button>
         </h3>
 
         <div class="form-row">
           <div class="form-group">
-            <label>نوع البيع</label>
+            <label>طريقة الدفع</label>
             <select id="saleTypeSelect" onchange="toggleCustomerRequirement()">
               <option value="cash">بيع كاش (نقدي)</option>
-              <option value="credit">بيع مؤجل (آجل)</option>
+              <option value="credit">بيع مؤجل (آجل / دين)</option>
             </select>
           </div>
           <div class="form-group">
@@ -300,7 +367,7 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>الصنف</th><th>النوع</th><th>الكمية/الوزن</th><th>السعر</th><th>الإجمالي</th><th>حذف</th></tr>
+              <tr><th>الصنف</th><th>النوع</th><th>المباع</th><th>سعر المبيع</th><th>الإجمالي</th><th>حذف</th></tr>
             </thead>
             <tbody id="cartTableBody"></tbody>
           </table>
@@ -308,7 +375,7 @@
 
         <div style="margin-top:10px; padding:10px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
-            <div style="font-size:12px; color:var(--muted);">المجموع الحالي:</div>
+            <div style="font-size:12px; color:var(--muted);">المجموع للزبون:</div>
             <div style="font-size:18px; font-weight:800;" id="cartMainTotal">$0.00</div>
             <div style="font-size:12px;" id="cartDualTotal">مقابل: 0 ل.س</div>
           </div>
@@ -317,6 +384,21 @@
             <button class="btn btn-sky" onclick="finalizeSale()">✅ إتمام البيع</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>📋 سجل المبيعات المنفّذة (إلغاء أو حذف مباشر وإعادة للمخزون بدون كلمة سر)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>التاريخ</th><th>النوع</th><th>الزبون</th><th>الأصناف</th>
+              <th>المجموع (USD)</th><th>المجموع (SYP)</th><th>تراجع / حذف</th>
+            </tr>
+          </thead>
+          <tbody id="salesHistoryTableBody"></tbody>
+        </table>
       </div>
     </div>
   </section>
@@ -346,7 +428,7 @@
           <thead>
             <tr>
               <th>التاريخ</th><th>الزبون</th><th>الأصناف المباعة</th>
-              <th>المجموع بالدولار (USD)</th><th>المجموع بالليرة (SYP)</th><th>سداد دفعة</th>
+              <th>المجموع بالدولار (USD)</th><th>المجموع بالليرة (SYP)</th><th>تسديد / حذف</th>
             </tr>
           </thead>
           <tbody id="debtsTableBody"></tbody>
@@ -387,8 +469,8 @@
         <table>
           <thead>
             <tr>
-              <th>الباركود</th><th>الصنف</th><th>الكمية/الوزن</th><th>سعر الشراء</th>
-              <th>سعر المبيع</th><th>مجموع الشراء</th><th>مجموع المبيع</th><th>العملة</th>
+              <th>الباركود</th><th>الصنف</th><th>الكمية/الوزن</th><th>سعر الشراء (الجملة)</th>
+              <th>سعر المبيع</th><th>مجموع الشراء</th><th>مجموع المبيع</th><th>العملة</th><th>حذف</th>
             </tr>
           </thead>
           <tbody id="stockTableBody"></tbody>
@@ -409,10 +491,25 @@
           <thead>
             <tr>
               <th>الصنف</th><th>الكمية/الوزن</th><th>سعر الجملة</th><th>سعر المبيع</th>
-              <th>المجموع بالليرة (SYP)</th><th>المجموع بالدولار (USD)</th>
+              <th>المجموع بالليرة (SYP)</th><th>المجموع بالدولار (USD)</th><th>حذف</th>
             </tr>
           </thead>
           <tbody id="wholesaleTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>🧾 سجل المشتريات (تراجع وحذف مباشر بدون كلمة سر)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>التاريخ</th><th>الباركود</th><th>الصنف</th><th>الكمية/الوزن</th>
+              <th>سعر الشراء</th><th>العملة</th><th>تراجع / حذف</th>
+            </tr>
+          </thead>
+          <tbody id="purchasesHistoryBody"></tbody>
         </table>
       </div>
     </div>
@@ -440,33 +537,72 @@
 
       <div class="table-wrap">
         <table>
-          <thead><tr><th>التاريخ</th><th>نوع النفقة</th><th>المبلغ</th><th>العملة</th><th>حالة الجرد</th></tr></thead>
+          <thead><tr><th>التاريخ</th><th>نوع النفقة</th><th>المبلغ</th><th>العملة</th><th>حالة الجرد</th><th>تراجع / حذف</th></tr></thead>
           <tbody id="expensesTableBody"></tbody>
         </table>
       </div>
     </div>
   </section>
 
-  <!-- 5. العملات -->
+  <!-- 5. العملات وحاسبة التحويل (دولار ↔ ليرة وباقي العملات) -->
   <section id="currencies" class="section">
     <div class="card">
-      <h3>💱 العملات، تثبيت السعر لصاحب المتجر، واختصارات الحساب</h3>
+      <h3>🧮 حاسبة تحويل المبالغ (من الدولار إلى الليرة وبالعكس وباقي العملات)</h3>
+      <div class="calc-box">
+        <div class="form-row" style="align-items:flex-end;">
+          <div class="form-group">
+            <label>المبلغ المراد حسابه</label>
+            <input type="number" id="calcAmountInput" value="100" step="0.01" oninput="calculateCurrencyConversion()" />
+          </div>
+          <div class="form-group">
+            <label>من عملة</label>
+            <select id="calcFromCurr" onchange="calculateCurrencyConversion()"></select>
+          </div>
+          <div class="form-group" style="max-width:75px;">
+            <label>&nbsp;</label>
+            <button type="button" class="btn btn-outline" onclick="swapCalcCurrencies()" title="عكس العملتين">⇄ عكس</button>
+          </div>
+          <div class="form-group">
+            <label>إلى عملة</label>
+            <select id="calcToCurr" onchange="calculateCurrencyConversion()"></select>
+          </div>
+          <div class="form-group">
+            <label>نوع السعر</label>
+            <select id="calcPriceSide" onchange="calculateCurrencyConversion()">
+              <option value="sell">سعر المبيع</option>
+              <option value="buy">سعر الشراء</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div class="calc-result" id="calcOutputResult">النتيجة: 1,500,000 ل.س</div>
+          <button type="button" class="btn btn-sky" onclick="copyCalcResult()">📋 نسخ النتيجة</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>💱 أسعار العملات (مبيع وشراء) وتثبيت السعر لصاحب المتجر</h3>
 
       <div class="form-row">
         <div class="form-group">
           <label>تثبيت سعر عملة لصاحب المتجر (دون تحديث تلقائي مع السوق)</label>
-          <select id="pinCurrCode"></select>
+          <select id="pinCurrCode" onchange="syncPinInputs()"></select>
         </div>
         <div class="form-group">
-          <label>السعر المثبّت مقابل الدولار (1 وحدة = ? USD)</label>
-          <input type="number" id="pinCurrToUsd" step="0.0001" />
+          <label>سعر الشراء المثبّت (SYP)</label>
+          <input type="number" id="pinBuySyp" step="1" />
         </div>
         <div class="form-group">
-          <label>السعر المثبّت مقابل الليرة السورية (1 وحدة = ? SYP)</label>
-          <input type="number" id="pinCurrToSyp" step="0.01" />
+          <label>سعر المبيع المثبّت (SYP)</label>
+          <input type="number" id="pinSellSyp" step="1" />
+        </div>
+        <div class="form-group">
+          <label>المقابل بالدولار (1 وحدة = ? USD)</label>
+          <input type="number" id="pinCurrToUsd" step="0.000001" />
         </div>
         <div class="form-group" style="justify-content:flex-end;">
-          <button class="btn btn-gold" onclick="pinCurrencyRate()">📌 تثبيت السعر</button>
+          <button class="btn btn-gold" onclick="pinCurrencyRate()">📌 تثبيت المبيع والشراء</button>
         </div>
       </div>
 
@@ -476,27 +612,31 @@
           <select id="marketCurrCode" onchange="syncMarketInput()"></select>
         </div>
         <div class="form-group">
-          <label>سعر السوق مقابل الدولار (USD)</label>
-          <input type="number" id="marketCurrToUsd" step="0.0001" />
+          <label>سعر الشراء بالسوق (SYP)</label>
+          <input type="number" id="marketBuySyp" step="1" />
         </div>
         <div class="form-group">
-          <label>سعر السوق مقابل الليرة (SYP)</label>
-          <input type="number" id="marketCurrToSyp" step="0.01" />
+          <label>سعر المبيع بالسوق (SYP)</label>
+          <input type="number" id="marketSellSyp" step="1" />
+        </div>
+        <div class="form-group">
+          <label>سعر السوق مقابل الدولار (USD)</label>
+          <input type="number" id="marketCurrToUsd" step="0.000001" />
         </div>
         <div class="form-group" style="justify-content:flex-end;">
-          <button class="btn btn-sky" onclick="updateMarketRate()">🔄 تحديث حسب السوق</button>
+          <button class="btn btn-sky" onclick="updateMarketRate()">🔄 تحديث المبيع والشراء</button>
         </div>
       </div>
 
       <div style="margin:10px 0;">
-        <label style="margin-bottom:6px; display:block;">اختيار العملات المطلوبة لإضافتها إلى شريط الاختصار بالأعلى:</label>
+        <label style="margin-bottom:6px; display:block;">اختيار العملات الإضافية لشريط الاختصار (سعر الليرة والدولار مبيع وشراء ثابتان دائماً بالأعلى):</label>
         <div id="currencyShortcutsSelector" style="display:flex; flex-wrap:wrap; gap:10px;"></div>
       </div>
 
       <div class="table-wrap" style="margin-top:10px;">
         <table>
           <thead>
-            <tr><th>العملة</th><th>الرمز</th><th>مقابل USD</th><th>مقابل SYP</th><th>نوع السعر</th></tr>
+            <tr><th>العملة</th><th>الرمز</th><th>سعر الشراء (SYP)</th><th>سعر المبيع (SYP)</th><th>مقابل USD</th><th>الحالة</th></tr>
           </thead>
           <tbody id="currenciesTableBody"></tbody>
         </table>
@@ -504,7 +644,7 @@
     </div>
   </section>
 
-  <!-- 6. استعادة بيانات التاجر + النسخ المشفّر وExcel -->
+  <!-- 6. استعادة بيانات التاجر + إرسال النسخة الكاملة المحدّثة للواتساب -->
   <section id="recovery" class="section">
     <div class="grid-2">
       <div class="card">
@@ -553,16 +693,16 @@
       </div>
 
       <div class="card">
-        <h3>📊 الحفظ المشفّر وورقة Excel والنسخ الاحتياطية</h3>
+        <h3>📊 النسخة الكاملة المحدّثة للواتساب والنسخ الاحتياطية</h3>
         <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:9px; font-size:12px; margin-bottom:10px;">
-          <div><strong>التحصين النشط:</strong> تشفير AES-GCM + بصمة سلامة + قفل ضد التخمين + تطهير المدخلات + عمل بدون إنترنت.</div>
+          <div><strong>محتوى النسخة الكاملة بالتاريخ اليومي:</strong> تشمل مجموعة سعر المبيعات مع سعر الجملة لما قد بيع، والديون بالاسم والأصناف، والمبيعات بالتاريخ، والمخزون والنفقات.</div>
           <div id="pendingSyncQueueInfo" style="color:#0369a1; font-weight:700; margin-top:4px;">سجل المزامنة المعلّق: 0 حركة</div>
         </div>
 
         <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-          <button class="btn btn-sky" onclick="exportExcelAndShare(false)">📥 حفظ وتصدير Excel بالتاريخ</button>
-          <button class="btn btn-gold" onclick="exportExcelAndShare(true)">📲 إرسال Excel للواتساب</button>
-          <button class="btn btn-dark-sky" onclick="sendBackupNow(false)">📤 تنزيل نسخة احتياطية فورية</button>
+          <button class="btn btn-gold" onclick="exportFullReportAndSendWhatsapp(true)">📲 إرسال النسخة الكاملة المحدّثة للواتساب</button>
+          <button class="btn btn-sky" onclick="exportFullReportAndSendWhatsapp(false)">📥 حفظ النسخة الكاملة Excel بالتاريخ</button>
+          <button class="btn btn-dark-sky" onclick="sendBackupNow(false)">📤 تنزيل نسخة احتياطية مشفّرة</button>
           <button class="btn btn-outline" onclick="syncOfflineQueueNow()">🔄 مزامنة الآن</button>
         </div>
 
@@ -575,18 +715,44 @@
     </div>
   </section>
 
-  <!-- 7. الخزنة والدفع حسب الدخل ورابط APK وبصمة SHA-256 والتحديث التجريبي -->
+  <!-- 7. الخزنة والسحابة والدفع وAPK -->
   <section id="vaultBilling" class="section">
     <div class="grid-2">
       <div class="card">
-        <h3>🏦 الربط بالخزنة وتحميل APK وبصمة SHA-256 والنسخ عند الخلل</h3>
+        <h3>🏦 الربط بالخزنة عبر السحابة (RLS) وAPK وبصمة SHA-256</h3>
         <div class="form-row">
           <div class="form-group">
-            <label>رابط الخزنة (HTTPS فقط)</label>
+            <label>رابط مشروع السحابة (Supabase URL - HTTPS)</label>
+            <input type="url" id="cloudProjectUrlInput" placeholder="https://xxxx.supabase.co" />
+          </div>
+          <div class="form-group">
+            <label>المفتاح العام (Supabase Anon Key)</label>
+            <input type="password" id="cloudAnonKeyInput" placeholder="eyJ..." autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>بريد الحساب السحابي (لصلاحيات RLS)</label>
+            <input type="email" id="cloudAuthEmailInput" placeholder="owner@store.com" />
+          </div>
+          <div class="form-group">
+            <label>كلمة سر الحساب السحابي</label>
+            <input type="password" id="cloudAuthPassInput" placeholder="••••••••" autocomplete="off" />
+          </div>
+          <div class="form-group" style="justify-content:flex-end; flex-direction:row; align-items:flex-end; gap:6px;">
+            <button class="btn btn-sky" onclick="signInCloudVault()">🔐 دخول السحابة</button>
+            <button class="btn btn-outline" onclick="signUpCloudVault()">➕ تسجيل حساب</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>رابط الخزنة / المرجع (HTTPS)</label>
             <input type="url" id="vaultUrlInput" placeholder="https://ahmadalshlbi1993-creator.github.io/control-failover-app/" />
           </div>
           <div class="form-group">
-            <label>معرّف الربط بالخزنة</label>
+            <label>معرّف الخزنة (Vault Key — يُعزل لكل متجر عبر RLS)</label>
             <input type="text" id="vaultKeyInput" placeholder="مثال: VAULT-SYR-01" />
           </div>
         </div>
@@ -603,9 +769,11 @@
         </div>
 
         <div class="form-row" style="align-items:flex-end;">
-          <button class="btn btn-sky" onclick="saveVaultAndApkConfig()">💾 حفظ الربط الآمن</button>
+          <button class="btn btn-sky" onclick="saveVaultAndApkConfig()">💾 حفظ ومزامنة الخزنة</button>
+          <button class="btn btn-dark-sky" onclick="pullVaultFromCloud(true)">☁️ سحب من الخزنة السحابية</button>
           <button class="btn btn-gold" onclick="downloadApkNow()">⬇️ تحميل APK الآن</button>
-          <button class="btn btn-dark-sky" onclick="copyShareLink()">🔗 نسخ الرابط</button>
+          <button class="btn btn-outline" onclick="copyShareLink()">🔗 نسخ الرابط</button>
+          <button class="btn btn-outline" onclick="toggleLogoStyle()">🖼️ تبديل نمط اللوغو</button>
           <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; margin:0;">
             <input type="checkbox" id="autoBackupAfterApkError" checked onchange="toggleAutoBackupAfterApk()" />
             نسخ تلقائي عند وجود خلل بعد تحميل APK
@@ -676,25 +844,19 @@
       <div class="card">
         <h3>📘 دليل الاستخدام السريع للتاجر والعامل</h3>
         <ul class="guide-list">
-          <li><strong>البيع والباركود:</strong> امسح الباركود أو اكتب اسم الصنف، وحدد العدد أو الوزن بالكيلوغرام، واختر «بيع كاش» أو «بيع مؤجل» (اسم الزبون مطلوب في المؤجل)، ثم اضغط «إتمام البيع». يعمل التطبيق بالكامل بدون إنترنت ويحفظ محلياً.</li>
-          <li><strong>المؤجل والديون:</strong> ابحث باسم الزبون لعرض الأصناف والمجاميع بالدولار والليرة، واختر احتساب السعر «بوقت المبيع» أو «بوقت الجرد الحالي»، ثم اضغط «تسديد» عند الدفع.</li>
-          <li><strong>المخزون والجملة والنفقات:</strong> أضف المشتريات أو الجملة لتحديث المخزون تلقائياً، وسجّل نفقات المحل (كهرباء، إيجار، صيانة...) ليتم ترحيلها للجرد.</li>
-          <li><strong>العملات والاستعادة:</strong> ثبّت أسعار العملات لصاحب المتجر من تبويب العملات، واستعد البيانات من تبويب «الاستعادة والنسخ وExcel» عبر رمز تحقق يُرسل إلى الإيميل أو واتساب.</li>
-          <li><strong>الضبط (☰):</strong> غيّر اللغة من أول خيار تحت الثلاث خطوط، وأدر بيانات الحساب، وفعّل وضع صاحب المتجر بكلمة السر.</li>
+          <li><strong>البيع والباركود:</strong> امسح الباركود بالكاميرا أو اكتب الاسم؛ إذا كان الصنف موجوداً يظهر عدد/وزن المبيع للزبون ثم «إضافة ما تم بيعه للزبون». وإذا كان الصنف جديداً تملأ بياناته وتضغط «1. حفظ الصنف بالمخزون» ثم «2. إضافة ما تم بيعه للزبون»، وبعدها «إتمام البيع».</li>
+          <li><strong>التراجع والحذف المباشر:</strong> يمكن إلغاء وحذف أي فاتورة بيع، أو دين، أو شراء، أو نفقة، أو صنف مباشرة دون كلمة سر، مع إعادة الكميات للمخزون تلقائياً عند إلغاء البيع.</li>
+          <li><strong>حاسبة العملات:</strong> حوّل أي مبلغ من الدولار إلى الليرة السورية أو العكس وباقي العملات حسب سعر المبيع أو الشراء من تبويب «العملات».</li>
+          <li><strong>واتساب إكسل اليومي والنسخة الكاملة:</strong> «واتساب إكسل اليومي» من قائمة ☰ يرسل عمل اليوم فقط، والنسخة الكاملة في الاستعادة ترسل كامل البيانات بالتاريخ اليومي.</li>
         </ul>
       </div>
 
       <div class="card">
-        <h3>🛠️ كيفية تعديل أي ميزة بالكود وتوثيق التعديلات</h3>
-        <ul class="guide-list">
-          <li><strong>تعديل الميزات في الكود (`index.html`):</strong> كل قسم له <code>&lt;section id="..."&gt;</code> ودوال برمجية واضحة بالاسم؛ عدّل الميزة المطلوبة ثم اختبرها على الرابط التجريبي قبل نشرها للزبائن.</li>
-          <li><strong>إضافة ملاحظة تعديل للمستخدم:</strong> كلما عدّلت ميزة في الكود، سجّل هنا ما تغيّر ليبقى واضحاً لك وللمستخدمين عند فتح قسم التعليمات.</li>
-        </ul>
-
-        <div class="form-row" style="margin-top:10px;">
+        <h3>🛠️ توثيق تعديلات الكود والميزات للمستخدم</h3>
+        <div class="form-row">
           <div class="form-group">
             <label>عنوان الميزة المعدّلة</label>
-            <input type="text" id="guideFeatureTitleInput" placeholder="مثال: تحديث طريقة الاستعادة أو إضافة عملة" />
+            <input type="text" id="guideFeatureTitleInput" placeholder="مثال: اعتماد اللوغو المرفق والحاسبة والتراجع المباشر" />
           </div>
           <div class="form-group">
             <label>شرح التعديل وكيفية استخدامه</label>
@@ -735,121 +897,130 @@
 
 </div>
 
-<!-- نافذة الضبط المرتبة (تحت الثلاث خطوط: &#9776;) -->
+<!-- نافذة قائمة الثلاث خطوط (&#9776;) -->
 <div id="setupModal" class="modal-backdrop">
   <div class="modal-card">
     <h3 style="margin-top:0; border-bottom:1px solid #bae6fd; padding-bottom:8px; color:#0369a1; display:flex; justify-content:space-between;">
-      <span>&#9776; الضبط والخيارات المنظّمة</span>
+      <span>&#9776; القائمة السريعة</span>
       <button class="btn btn-outline" style="padding:2px 8px;" onclick="closeSetupModal()">✕</button>
     </h3>
 
-    <div class="setup-block">
-      <div class="setup-block-title">🌐 1. اللغة والواجهة</div>
-      <div class="form-group" style="margin:0;">
-        <label>اختر لغة البرنامج</label>
-        <select id="setupLanguageSelect" onchange="applyLanguage(this.value)"></select>
-      </div>
-    </div>
+    <button type="button" class="btn btn-gold menu-action-tile" onclick="closeSetupModal(); exportDailyWhatsappExcel();">
+      <span>📊 واتساب إكسل اليومي (عمل اليوم فقط)</span>
+      <span>📲</span>
+    </button>
 
-    <div class="setup-block">
-      <div class="setup-block-title">👤 2. حساب التاجر والأمان وبيانات الاستعادة</div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>نوع الحساب</label>
-          <select id="setupAccountType" onchange="renderSetupRoleFields()">
-            <option value="worker">عامل</option>
-            <option value="owner">صاحب متجر</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>رقم الهاتف (للواتساب واستعادة البيانات)</label>
-          <input type="tel" id="setupPhoneNumber" placeholder="مثال: 9639..." />
-        </div>
-      </div>
+    <button type="button" class="btn btn-sky menu-action-tile" onclick="closeSetupModal(); showTab('guide');">
+      <span>📘 التعليمات وتعديلات الكود</span>
+      <span>📖</span>
+    </button>
 
-      <div class="form-row">
-        <div class="form-group">
-          <label>كلمة السر</label>
-          <input type="password" id="setupPasswordInput" placeholder="أدخل أو غيّر كلمة السر..." />
-        </div>
-        <div class="form-group" style="justify-content:flex-end;">
-          <button type="button" class="btn btn-gold" onclick="openForgotPasswordFlow()">نسيت كلمة السر؟ (رمز واتساب)</button>
+    <button type="button" class="btn btn-outline menu-action-tile" onclick="toggleAdvancedSettingsPanel()">
+      <span>⚙️ الضبط والخيارات المنظمة</span>
+      <span id="advancedSettingsArrow">▼</span>
+    </button>
+
+    <div id="advancedSettingsContainer" style="display:none; margin-top:8px;">
+      <div class="setup-block">
+        <div class="setup-block-title">🌐 1. اللغة والواجهة</div>
+        <div class="form-group" style="margin:0;">
+          <label>اختر لغة البرنامج</label>
+          <select id="setupLanguageSelect" onchange="applyLanguage(this.value)"></select>
         </div>
       </div>
 
-      <div id="forgotPassBox" class="auto-row" style="display:none;">
-        <div style="font-size:12px; font-weight:700; color:#0369a1; margin-bottom:6px;">
-          استرداد كلمة السر وتحديث كلمة سر العمال تلقائياً:
-        </div>
-        <div class="form-row" style="margin-bottom:6px;">
-          <button type="button" class="btn btn-sky" style="font-size:11.5px;" onclick="sendResetCodeToWhatsapp()">📲 إرسال كود واتساب</button>
-          <input type="text" id="resetCodeInput" placeholder="أدخل الكود..." style="max-width:140px;" />
-          <button type="button" class="btn btn-gold" style="font-size:11.5px;" onclick="verifyResetCodeAndAutoWorkerPass()">تأكيد</button>
-        </div>
-        <div id="resetStatusMsg" style="font-size:11.5px; color:#0369a1; font-weight:700;"></div>
-      </div>
-
-      <div id="setupOwnerFields" style="display:none;">
+      <div class="setup-block">
+        <div class="setup-block-title">👤 2. حساب التاجر والأمان وبيانات الاستعادة</div>
         <div class="form-row">
-          <div class="form-group"><label>اسم صاحب المتجر</label><input type="text" id="setupOwnerName" /></div>
-          <div class="form-group"><label>إيميل التاجر (للاستعادة والنسخ)</label><input type="email" id="setupOwnerEmail" /></div>
-          <div class="form-group"><label>كلمة سر الإيميل</label><input type="password" id="setupOwnerEmailPass" /></div>
-        </div>
-        <div class="form-group" style="margin-bottom:4px;">
-          <label>كلمة سر العمال الحالية (تتحدث تلقائياً عند استرداد كلمة السر)</label>
-          <input type="text" id="autoGeneratedWorkerPassDisplay" readonly />
-        </div>
-      </div>
-
-      <div id="setupWorkerFields">
-        <div class="form-row">
-          <div class="form-group"><label>إيميل العامل (للاستخدام داخل البرنامج فقط)</label><input type="email" id="setupWorkerEmail" /></div>
           <div class="form-group">
-            <label>كلمة سر الإيميل (مخفية)</label>
-            <input type="password" id="setupWorkerEmailPass" autocomplete="off" />
+            <label>نوع الحساب</label>
+            <select id="setupAccountType" onchange="renderSetupRoleFields()">
+              <option value="worker">عامل</option>
+              <option value="owner">صاحب متجر</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>رقم الهاتف (للواتساب واستعادة البيانات)</label>
+            <input type="tel" id="setupPhoneNumber" placeholder="مثال: 9639..." />
           </div>
         </div>
-        <div>
-          <span class="locked-email-text" id="workerInternalEmailBadge" onclick="return false;">إيميل داخلي مقيد — غير متاح خارج البرنامج</span>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>كلمة السر</label>
+            <input type="password" id="setupPasswordInput" placeholder="أدخل أو غيّر كلمة السر..." />
+          </div>
+          <div class="form-group" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-gold" onclick="openForgotPasswordFlow()">نسيت كلمة السر؟ (رمز واتساب)</button>
+          </div>
         </div>
-        <div class="notice-box">
-          تنبيه: لا يمكن استخدام إيميل العامل خارج البرنامج أو مزامنته مع الجوال الشخصي أو فتحه خارج النظام.
+
+        <div id="forgotPassBox" class="auto-row" style="display:none;">
+          <div style="font-size:12px; font-weight:700; color:#0369a1; margin-bottom:6px;">
+            استرداد كلمة السر وتحديث كلمة سر العمال تلقائياً:
+          </div>
+          <div class="form-row" style="margin-bottom:6px;">
+            <button type="button" class="btn btn-sky" style="font-size:11.5px;" onclick="sendResetCodeToWhatsapp()">📲 إرسال كود واتساب</button>
+            <input type="text" id="resetCodeInput" placeholder="أدخل الكود..." style="max-width:140px;" />
+            <button type="button" class="btn btn-gold" style="font-size:11.5px;" onclick="verifyResetCodeAndAutoWorkerPass()">تأكيد</button>
+          </div>
+          <div id="resetStatusMsg" style="font-size:11.5px; color:#0369a1; font-weight:700;"></div>
+        </div>
+
+        <div id="setupOwnerFields" style="display:none;">
+          <div class="form-row">
+            <div class="form-group"><label>اسم صاحب المتجر</label><input type="text" id="setupOwnerName" /></div>
+            <div class="form-group"><label>إيميل التاجر (للاستعادة والنسخ)</label><input type="email" id="setupOwnerEmail" /></div>
+            <div class="form-group"><label>كلمة سر الإيميل</label><input type="password" id="setupOwnerEmailPass" /></div>
+          </div>
+          <div class="form-group" style="margin-bottom:4px;">
+            <label>كلمة سر العمال الحالية (تتحدث تلقائياً عند استرداد كلمة السر)</label>
+            <input type="text" id="autoGeneratedWorkerPassDisplay" readonly />
+          </div>
+        </div>
+
+        <div id="setupWorkerFields">
+          <div class="form-row">
+            <div class="form-group"><label>إيميل العامل (للاستخدام داخل البرنامج فقط)</label><input type="email" id="setupWorkerEmail" /></div>
+            <div class="form-group">
+              <label>كلمة سر الإيميل (مخفية)</label>
+              <input type="password" id="setupWorkerEmailPass" autocomplete="off" />
+            </div>
+          </div>
+          <div>
+            <span class="locked-email-text" id="workerInternalEmailBadge" onclick="return false;">إيميل داخلي مقيد — غير متاح خارج البرنامج</span>
+          </div>
+          <div class="notice-box">
+            تنبيه: لا يمكن استخدام إيميل العامل خارج البرنامج أو مزامنته مع الجوال الشخصي أو فتحه خارج النظام.
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="setup-block">
-      <div class="setup-block-title">☁️ 3. الحفظ بدون إنترنت والخزنة وAPK</div>
-      <div class="form-row">
-        <div class="form-group"><label>رابط الخزنة</label><input type="url" id="setupVaultUrl" /></div>
-        <div class="form-group"><label>رابط تحميل APK</label><input type="url" id="setupApkUrl" /></div>
-        <div class="form-group"><label>الرابط التجريبي</label><input type="url" id="setupTestUrl" /></div>
+      <div class="setup-block">
+        <div class="setup-block-title">☁️ 3. الحفظ بدون إنترنت والخزنة وAPK</div>
+        <div class="form-row">
+          <div class="form-group"><label>رابط الخزنة</label><input type="url" id="setupVaultUrl" /></div>
+          <div class="form-group"><label>رابط تحميل APK</label><input type="url" id="setupApkUrl" /></div>
+          <div class="form-group"><label>الرابط التجريبي</label><input type="url" id="setupTestUrl" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>إيميل النسخ الاحتياطي</label><input type="email" id="setupBackupEmail" /></div>
+          <div class="form-group"><label>رابط / ملف Drive</label><input type="text" id="setupDriveRef" /></div>
+          <div class="form-group"><label>اسم ملف الجوال المحلي</label><input type="text" id="setupMobileFile" /></div>
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label>النسخ الاحتياطي التلقائي عند انقطاع الشبكة أو حدوث خلل</label>
+          <select id="setupAutoBackupOnError">
+            <option value="yes">مفعل تلقائياً (حفظ محلي + مزامنة عند عودة الإنترنت)</option>
+            <option value="no">يدوي فقط</option>
+          </select>
+        </div>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label>إيميل النسخ الاحتياطي</label><input type="email" id="setupBackupEmail" /></div>
-        <div class="form-group"><label>رابط / ملف Drive</label><input type="text" id="setupDriveRef" /></div>
-        <div class="form-group"><label>اسم ملف الجوال المحلي</label><input type="text" id="setupMobileFile" /></div>
-      </div>
-      <div class="form-group" style="margin:0;">
-        <label>النسخ الاحتياطي التلقائي عند انقطاع الشبكة أو حدوث خلل</label>
-        <select id="setupAutoBackupOnError">
-          <option value="yes">مفعل تلقائياً (حفظ محلي + مزامنة عند عودة الإنترنت)</option>
-          <option value="no">يدوي فقط</option>
-        </select>
-      </div>
-    </div>
 
-    <div class="setup-block" style="margin-bottom:10px;">
-      <div class="setup-block-title">♻️ 4. استعادة البيانات السريعة</div>
-      <div style="display:flex; flex-wrap:wrap; gap:8px;">
-        <button type="button" class="btn btn-sky" onclick="closeSetupModal(); showTab('recovery');">🔐 فتح صفحة الاستعادة برمز الإيميل أو الواتساب</button>
-        <button type="button" class="btn btn-outline" onclick="sendBackupNow(false)">📥 حفظ نسخة احتياطية الآن</button>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn btn-outline" onclick="closeSetupModal()">إغلاق</button>
+        <button class="btn btn-sky" onclick="saveSetupModal()">💾 حفظ الإعدادات</button>
       </div>
-    </div>
-
-    <div style="display:flex; justify-content:flex-end; gap:8px;">
-      <button class="btn btn-outline" onclick="closeSetupModal()">إغلاق</button>
-      <button class="btn btn-sky" onclick="saveSetupModal()">💾 حفظ جميع الإعدادات</button>
     </div>
   </div>
 </div>
@@ -875,6 +1046,65 @@
 </div>
 
 <script>
+  const UPLOADED_LOGO_SRC = '1797363475433.jpg';
+  const INLINE_SVG_LOGO = `<svg width="36" height="36" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="4" y="4" width="40" height="40" rx="11" fill="#0c4a6e" stroke="#facc15" stroke-width="2"/>
+    <rect x="10" y="13" width="2.5" height="22" rx="1" fill="#38bdf8"/>
+    <rect x="15" y="13" width="1.5" height="22" rx="1" fill="#fde047"/>
+    <rect x="19" y="13" width="3" height="22" rx="1" fill="#38bdf8"/>
+    <path d="M26 20H40" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M33 13V34" stroke="#7dd3fc" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M26 20L23.5 27H28.5L26 20Z" fill="#facc15"/>
+    <path d="M40 20L37.5 27H42.5L40 20Z" fill="#facc15"/>
+    <path d="M28 34H38" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/>
+  </svg>`;
+
+  function applyBrandLogo() {
+    const container = document.getElementById('brandLogoContainer');
+    if (!container) return;
+    const styleMode = (appState && appState.logoStyle) || 'uploaded';
+    if (styleMode === 'svg') {
+      container.innerHTML = INLINE_SVG_LOGO;
+    } else {
+      container.innerHTML = `<img id="brandLogoImg" src="${UPLOADED_LOGO_SRC}" alt="شعار تاجر برو" />`;
+    }
+    try {
+      const iconLink = document.querySelector("link[rel='icon']") || document.createElement('link');
+      iconLink.rel = 'icon';
+      iconLink.href = UPLOADED_LOGO_SRC;
+      document.head.appendChild(iconLink);
+
+      const appleLink = document.querySelector("link[rel='apple-touch-icon']") || document.createElement('link');
+      appleLink.rel = 'apple-touch-icon';
+      appleLink.href = UPLOADED_LOGO_SRC;
+      document.head.appendChild(appleLink);
+
+      const manifestObj = {
+        name: 'تاجر برو',
+        short_name: 'تاجر برو',
+        start_url: './',
+        display: 'standalone',
+        background_color: '#0284c7',
+        theme_color: '#0284c7',
+        icons: [
+          { src: UPLOADED_LOGO_SRC, sizes: '192x192', type: 'image/jpeg' },
+          { src: UPLOADED_LOGO_SRC, sizes: '512x512', type: 'image/jpeg' }
+        ]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
+      const manifestLink = document.querySelector("link[rel='manifest']") || document.createElement('link');
+      manifestLink.rel = 'manifest';
+      manifestLink.href = URL.createObjectURL(manifestBlob);
+      document.head.appendChild(manifestLink);
+    } catch (e) {}
+  }
+
+  function toggleLogoStyle() {
+    appState.logoStyle = appState.logoStyle === 'svg' ? 'uploaded' : 'svg';
+    applyBrandLogo();
+    persistAll('تبديل نمط شعار البرنامج');
+  }
+
   function sanitizeText(val, maxLen = 200) {
     return String(val ?? '')
       .replace(/[<>]/g, '')
@@ -883,10 +1113,14 @@
       .slice(0, maxLen);
   }
 
+  function getTodayIsoDate() {
+    return new Date().toLocaleDateString('en-CA');
+  }
+
   (function registerOfflineSupport() {
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       const swCode = `
-        const CACHE_NAME = 'tajer-pro-offline-v4';
+        const CACHE_NAME = 'tajer-pro-offline-v8';
         self.addEventListener('install', e => {
           e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./']).catch(() => {})));
           self.skipWaiting();
@@ -975,7 +1209,7 @@
     const cipherB64 = btoa(String.fromCharCode(...new Uint8Array(cipherBuf)));
     const ivB64 = btoa(String.fromCharCode(...ivBytes));
     const mac = await sha256Hex(saltHex + ':' + ivB64 + ':' + cipherB64);
-    return { v: 4, alg: 'AES-GCM', saltHex, ivB64, cipherB64, mac };
+    return { v: 8, alg: 'AES-GCM', saltHex, ivB64, cipherB64, mac };
   }
 
   async function decryptPayload(envelope, secretPhrase) {
@@ -1014,6 +1248,7 @@
   const INITIAL_STATE = {
     mode: 'worker',
     language: 'ar',
+    logoStyle: 'uploaded',
     ownerPassHash: '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4',
     failedLoginCount: 0,
     loginLockUntil: 0,
@@ -1026,6 +1261,11 @@
     vault: {
       url: 'https://ahmadalshlbi1993-creator.github.io/control-failover-app/',
       key: '',
+      cloudUrl: '',
+      cloudAnonKey: '',
+      cloudEmail: '',
+      cloudConnected: false,
+      lastCloudSyncAt: '',
       apkUrl: '',
       apkSha256: '',
       testUrl: '',
@@ -1050,16 +1290,16 @@
       autoBackupOnError: 'yes'
     },
     rates: {
-      USD: { toUsd: 1, toSyp: 15000, pinned: false },
-      SYP: { toUsd: 1 / 15000, toSyp: 1, pinned: false },
-      EUR: { toUsd: 1.08, toSyp: 16200, pinned: false },
-      AED: { toUsd: 0.2722, toSyp: 4083, pinned: false },
-      QAR: { toUsd: 0.2747, toSyp: 4120, pinned: false },
-      IQD: { toUsd: 0.00076, toSyp: 11.4, pinned: false },
-      SAR: { toUsd: 0.2666, toSyp: 4000, pinned: false },
-      TRY: { toUsd: 0.029, toSyp: 435, pinned: false }
+      USD: { toUsd: 1, buySyp: 14900, sellSyp: 15000, toSyp: 15000, pinned: false },
+      SYP: { toUsd: +(1 / 15000).toFixed(6), buySyp: 1, sellSyp: 1, toSyp: 1, pinned: false },
+      EUR: { toUsd: 1.08, buySyp: 16050, sellSyp: 16200, toSyp: 16200, pinned: false },
+      AED: { toUsd: 0.2722, buySyp: 4050, sellSyp: 4083, toSyp: 4083, pinned: false },
+      QAR: { toUsd: 0.2747, buySyp: 4090, sellSyp: 4120, toSyp: 4120, pinned: false },
+      IQD: { toUsd: 0.00076, buySyp: 11.2, sellSyp: 11.4, toSyp: 11.4, pinned: false },
+      SAR: { toUsd: 0.2666, buySyp: 3970, sellSyp: 4000, toSyp: 4000, pinned: false },
+      TRY: { toUsd: 0.029, buySyp: 430, sellSyp: 435, toSyp: 435, pinned: false }
     },
-    shortcutCurrencies: ['USD', 'SYP', 'EUR', 'AED', 'QAR', 'IQD'],
+    shortcutCurrencies: ['EUR', 'AED'],
     products: [
       { code: '6221001', name: 'زيت نباتي 1 لتر', unit: 'piece', qty: 25, buyPrice: 1.8, sellPrice: 2.2, curr: 'USD', isWholesale: true },
       { code: '6221002', name: 'أرز وزن (كغ)', unit: 'weight', qty: 40, buyPrice: 12000, sellPrice: 15000, curr: 'SYP', isWholesale: true }
@@ -1074,8 +1314,8 @@
     guideChangelog: [
       {
         date: '2026-12-15',
-        feature: 'العمل بدون إنترنت + الاستعادة برمز الإيميل/الواتساب + التحصين',
-        details: 'حفظ محلي مشفّر AES-GCM مع مزامنة عند عودة الشبكة، واستعادة برمز OTP صالح لـ 5 دقائق، والتحقق من بصمة SHA-256 لملف APK.'
+        feature: 'اعتماد اللوغو المرفق + حاسبة العملات + التراجع والحذف المباشر',
+        details: 'إدراج اللوغو المرفق لواجهة الويب ومختصر التطبيق وAPK، وإضافة حاسبة التحويل السريع (دولار ↔ ليرة وباقي العملات)، وتفعيل التراجع والحذف المباشر بدون كلمة سر.'
       }
     ],
     pendingAction: null
@@ -1083,9 +1323,173 @@
 
   let appState = JSON.parse(JSON.stringify(INITIAL_STATE));
   let activeScanners = { pos: null, pur: null };
-  let posBatchDraft = [{ code: '', name: '', unit: 'piece', qty: 1, buyPrice: 0, sellPrice: 0, curr: 'USD' }];
-  let expBatchDraft = [{ type: '', amount: 0, curr: 'SYP' }];
   let lastActivityTs = Date.now();
+  let supabaseClient = null;
+  let activeExistingProduct = null;
+  let lastSavedNewProduct = null;
+  let lastCalcFormatted = '1,500,000 ل.س';
+
+  function initSupabaseClientIfReady() {
+    const url = (appState.vault && appState.vault.cloudUrl) ? appState.vault.cloudUrl.trim() : '';
+    const key = (appState.vault && appState.vault.cloudAnonKey) ? appState.vault.cloudAnonKey.trim() : '';
+    if (url && key && isSafeHttpsUrl(url) && window.supabase && typeof window.supabase.createClient === 'function') {
+      supabaseClient = window.supabase.createClient(url, key);
+      return supabaseClient;
+    }
+    supabaseClient = null;
+    return null;
+  }
+
+  async function signInCloudVault() {
+    const url = sanitizeText(document.getElementById('cloudProjectUrlInput').value, 250);
+    const key = document.getElementById('cloudAnonKeyInput').value.trim();
+    const email = sanitizeText(document.getElementById('cloudAuthEmailInput').value, 150);
+    const password = document.getElementById('cloudAuthPassInput').value;
+
+    if (!url || !isSafeHttpsUrl(url) || !key) {
+      return alert('أدخل رابط مشروع السحابة (HTTPS) والمفتاح العام (Anon Key) أولاً.');
+    }
+    if (!email || !password) {
+      return alert('أدخل بريد الحساب السحابي وكلمة السر.');
+    }
+
+    appState.vault.cloudUrl = url;
+    appState.vault.cloudAnonKey = key;
+    appState.vault.cloudEmail = email;
+    const client = initSupabaseClientIfReady();
+    if (!client) return alert('تعذر تهيئة عميل السحابة.');
+
+    const { data, error } = await client.auth.signInWithPassword({ email, password });
+    if (error) {
+      return alert('فشل تسجيل الدخول السحابي: ' + error.message);
+    }
+    appState.vault.cloudConnected = Boolean(data && data.user);
+    await persistAll('تسجيل دخول الخزنة السحابية');
+    renderVaultAndBilling();
+    alert('تم تسجيل الدخول إلى الخزنة السحابية بنجاح.');
+  }
+
+  async function signUpCloudVault() {
+    const url = sanitizeText(document.getElementById('cloudProjectUrlInput').value, 250);
+    const key = document.getElementById('cloudAnonKeyInput').value.trim();
+    const email = sanitizeText(document.getElementById('cloudAuthEmailInput').value, 150);
+    const password = document.getElementById('cloudAuthPassInput').value;
+
+    if (!url || !isSafeHttpsUrl(url) || !key) {
+      return alert('أدخل رابط مشروع السحابة (HTTPS) والمفتاح العام (Anon Key) أولاً.');
+    }
+    if (!email || !password || password.length < 6) {
+      return alert('أدخل بريداً صحيحاً وكلمة سر لا تقل عن 6 أحرف.');
+    }
+
+    appState.vault.cloudUrl = url;
+    appState.vault.cloudAnonKey = key;
+    appState.vault.cloudEmail = email;
+    const client = initSupabaseClientIfReady();
+    if (!client) return alert('تعذر تهيئة عميل السحابة.');
+
+    const { data, error } = await client.auth.signUp({ email, password });
+    if (error) {
+      return alert('تعذر إنشاء الحساب السحابي: ' + error.message);
+    }
+    appState.vault.cloudConnected = Boolean(data && data.session);
+    await persistAll('إنشاء حساب الخزنة السحابية');
+    renderVaultAndBilling();
+    alert('تم تسجيل الحساب السحابي. إذا طُلب تأكيد البريد، فعّله ثم اضغط «دخول السحابة».');
+  }
+
+  async function pushVaultToCloud(encryptedEnvelope) {
+    if (!navigator.onLine) return { ok: false, reason: 'OFFLINE' };
+    const client = initSupabaseClientIfReady();
+    if (!client) return { ok: false, reason: 'NO_CLIENT' };
+
+    const { data: userData } = await client.auth.getUser();
+    const user = userData && userData.user;
+    if (!user) return { ok: false, reason: 'NOT_AUTHENTICATED' };
+
+    const vaultKey = sanitizeText(appState.vault.key || 'DEFAULT-VAULT', 120);
+    const row = {
+      owner_id: user.id,
+      vault_key: vaultKey,
+      vault_url: sanitizeText(appState.vault.url || '', 300),
+      encrypted_snapshot: encryptedEnvelope,
+      updated_at: new Date().toISOString()
+    };
+
+    const { error } = await client
+      .from('merchant_vaults')
+      .upsert(row, { onConflict: 'owner_id,vault_key' });
+
+    if (error) {
+      return { ok: false, reason: error.message };
+    }
+    appState.vault.cloudConnected = true;
+    appState.vault.lastCloudSyncAt = new Date().toLocaleString('ar-SY');
+    return { ok: true };
+  }
+
+  async function pullVaultFromCloud(showAlert = false) {
+    if (!navigator.onLine) {
+      if (showAlert) alert('الجهاز غير متصل بالإنترنت حالياً.');
+      return false;
+    }
+    const client = initSupabaseClientIfReady();
+    if (!client) {
+      if (showAlert) alert('أدخل رابط مشروع السحابة والمفتاح العام وسجّل الدخول أولاً.');
+      return false;
+    }
+
+    const { data: userData } = await client.auth.getUser();
+    const user = userData && userData.user;
+    if (!user) {
+      if (showAlert) alert('يرجى تسجيل الدخول إلى الحساب السحابي أولاً لتطبيق صلاحيات RLS.');
+      return false;
+    }
+
+    const vaultKey = sanitizeText(appState.vault.key || 'DEFAULT-VAULT', 120);
+    const { data, error } = await client
+      .from('merchant_vaults')
+      .select('encrypted_snapshot, updated_at')
+      .eq('owner_id', user.id)
+      .eq('vault_key', vaultKey)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      if (showAlert) alert('خطأ أثناء سحب الخزنة من السحابة: ' + error.message);
+      return false;
+    }
+    if (!data || !data.encrypted_snapshot) {
+      if (showAlert) alert('لا توجد نسخة سحابية محفوظة لهذا المعرّف حتى الآن.');
+      return false;
+    }
+
+    try {
+      const secret = vaultKey || 'LOCAL-MERCHANT-MAX-SHIELD';
+      const decrypted = await decryptPayload(data.encrypted_snapshot, secret);
+      if (decrypted && decrypted.data) {
+        const savedCloudCfg = {
+          cloudUrl: appState.vault.cloudUrl,
+          cloudAnonKey: appState.vault.cloudAnonKey,
+          cloudEmail: appState.vault.cloudEmail,
+          cloudConnected: true,
+          lastCloudSyncAt: new Date().toLocaleString('ar-SY')
+        };
+        appState = { ...INITIAL_STATE, ...decrypted.data };
+        appState.vault = { ...appState.vault, ...savedCloudCfg };
+        applyBrandLogo();
+        applyLanguage(appState.language || 'ar');
+        populateCurrencySelects();
+        renderAll();
+        if (showAlert) alert('تم سحب واستعادة الخزنة السحابية المشفّرة بنجاح.');
+        return true;
+      }
+    } catch (e) {
+      if (showAlert) alert('تعذر فك تشفير النسخة السحابية أو تم اكتشاف تلاعب.');
+    }
+    return false;
+  }
 
   function getDeviceVaultSecret() {
     return (appState.vault && appState.vault.key) ? appState.vault.key : 'LOCAL-MERCHANT-MAX-SHIELD';
@@ -1093,7 +1497,7 @@
 
   function recordFeatureChange(feature, details) {
     appState.guideChangelog.unshift({
-      date: new Date().toLocaleDateString('en-CA'),
+      date: getTodayIsoDate(),
       feature: sanitizeText(feature, 120),
       details: sanitizeText(details, 250)
     });
@@ -1128,9 +1532,10 @@
       reason,
       data: appState
     };
+    let encrypted = null;
     try {
-      const encrypted = await encryptPayload(snapshot, getDeviceVaultSecret());
-      localStorage.setItem('tajer_pro_enc_v4', JSON.stringify(encrypted));
+      encrypted = await encryptPayload(snapshot, getDeviceVaultSecret());
+      localStorage.setItem('tajer_pro_enc_v8', JSON.stringify(encrypted));
       localStorage.setItem('tajer_pro_cloud_mirror_enc', JSON.stringify(encrypted));
       localStorage.setItem((appState.setup.mobileFile || 'tajer-pro-mobile-data.json') + '.enc', JSON.stringify(encrypted));
     } catch (e) {
@@ -1139,18 +1544,24 @@
 
     if (!navigator.onLine) {
       appState.offlineSyncQueue.push({ at: new Date().toISOString(), reason });
+    } else if (encrypted && appState.vault && appState.vault.cloudUrl && appState.vault.cloudAnonKey) {
+      const cloudRes = await pushVaultToCloud(encrypted);
+      if (!cloudRes.ok && cloudRes.reason !== 'NOT_AUTHENTICATED') {
+        appState.offlineSyncQueue.push({ at: new Date().toISOString(), reason: reason + ' (سحابي)' });
+      }
     }
     updateNetworkStatusUI();
   }
 
   async function loadEncryptedStateOnBoot() {
-    const rawEnc = localStorage.getItem('tajer_pro_enc_v4');
+    const rawEnc = localStorage.getItem('tajer_pro_enc_v8') || localStorage.getItem('tajer_pro_enc_v7') || localStorage.getItem('tajer_pro_enc_v6');
     if (rawEnc) {
       try {
         const env = JSON.parse(rawEnc);
         const decoded = await decryptPayload(env, 'LOCAL-MERCHANT-MAX-SHIELD');
         if (decoded && decoded.data) {
           appState = { ...INITIAL_STATE, ...decoded.data };
+          initSupabaseClientIfReady();
           return;
         }
       } catch (err) {
@@ -1173,7 +1584,9 @@
 
     if (navigator.onLine) {
       badge.className = 'pill pill-online';
-      badge.textContent = 'متصل — تشفير AES-GCM + حماية قصوى';
+      badge.textContent = appState.vault.cloudConnected
+        ? 'متصل — الخزنة السحابية (RLS) نشطة'
+        : 'متصل — تشفير AES-GCM + حماية قصوى';
     } else {
       badge.className = 'pill pill-offline';
       badge.textContent = 'بدون إنترنت — تشفير محلي آمن';
@@ -1183,14 +1596,15 @@
     }
   }
 
-  function syncOfflineQueueNow() {
+  async function syncOfflineQueueNow() {
     if (!navigator.onLine) {
       return alert('الجهاز غير متصل بالإنترنت حالياً. البيانات مشفّرة ومحفوظة محلياً وستُزامن تلقائياً فور عودة الاتصال.');
     }
     const count = (appState.offlineSyncQueue || []).length;
     appState.offlineSyncQueue = [];
-    persistAll('مزامنة سحابية كاملة');
+    await persistAll('مزامنة سحابية كاملة');
     updateNetworkStatusUI();
+    renderVaultAndBilling();
     alert(`تمت مزامنة البيانات المشفّرة بنجاح (${count} حركة معلّقة تمت معالجتها).`);
   }
 
@@ -1216,9 +1630,9 @@
     }
   }, 30000);
 
-  window.addEventListener('online', () => {
+  window.addEventListener('online', async () => {
     if ((appState.offlineSyncQueue || []).length > 0) appState.offlineSyncQueue = [];
-    persistAll('مزامنة تلقائية فور عودة الإنترنت');
+    await persistAll('مزامنة تلقائية فور عودة الإنترنت');
     updateNetworkStatusUI();
   });
 
@@ -1280,6 +1694,57 @@
     showTab('credit');
   }
 
+  function toggleAdvancedSettingsPanel() {
+    const box = document.getElementById('advancedSettingsContainer');
+    const arrow = document.getElementById('advancedSettingsArrow');
+    const isOpen = box.style.display === 'block';
+    box.style.display = isOpen ? 'none' : 'block';
+    arrow.textContent = isOpen ? '▼' : '▲';
+  }
+
+  function openSetupModal() {
+    populateLanguages();
+    document.getElementById('advancedSettingsContainer').style.display = 'none';
+    document.getElementById('advancedSettingsArrow').textContent = '▼';
+
+    document.getElementById('setupAccountType').value = appState.mode === 'owner' ? 'owner' : 'worker';
+    document.getElementById('setupPhoneNumber').value = appState.setup.phoneNumber || '';
+    document.getElementById('setupPasswordInput').value = '';
+    document.getElementById('forgotPassBox').style.display = 'none';
+    document.getElementById('resetStatusMsg').textContent = '';
+
+    document.getElementById('setupOwnerName').value = appState.setup.ownerName || '';
+    document.getElementById('setupOwnerEmail').value = appState.setup.ownerEmail || '';
+    document.getElementById('setupOwnerEmailPass').value = appState.setup.ownerEmailPass || '';
+    document.getElementById('autoGeneratedWorkerPassDisplay').value = appState.autoWorkerPass || '';
+
+    document.getElementById('setupWorkerEmail').value = appState.setup.workerEmail || '';
+    document.getElementById('setupWorkerEmailPass').value = appState.setup.workerEmailPass || '';
+    document.getElementById('workerInternalEmailBadge').textContent =
+      (appState.setup.workerEmail ? appState.setup.workerEmail : 'إيميل العامل') + ' — مقيد داخل البرنامج فقط (لا يُستخدم خارجه)';
+
+    document.getElementById('setupVaultUrl').value = appState.vault.url || '';
+    document.getElementById('setupApkUrl').value = appState.vault.apkUrl || '';
+    document.getElementById('setupTestUrl').value = appState.vault.testUrl || '';
+    document.getElementById('setupBackupEmail').value = appState.setup.backupEmail || '';
+    document.getElementById('setupDriveRef').value = appState.setup.driveRef || '';
+    document.getElementById('setupMobileFile').value = appState.setup.mobileFile || 'tajer-pro-mobile-data.json';
+    document.getElementById('setupAutoBackupOnError').value = appState.setup.autoBackupOnError || 'yes';
+
+    renderSetupRoleFields();
+    document.getElementById('setupModal').classList.add('open');
+  }
+
+  function closeSetupModal() {
+    document.getElementById('setupModal').classList.remove('open');
+  }
+
+  function renderSetupRoleFields() {
+    const t = document.getElementById('setupAccountType').value;
+    document.getElementById('setupOwnerFields').style.display = t === 'owner' ? 'block' : 'none';
+    document.getElementById('setupWorkerFields').style.display = t === 'worker' ? 'block' : 'none';
+  }
+
   function toggleRecoveryChannelFields() {
     const ch = document.getElementById('recoveryChannelSelect').value;
     document.getElementById('recoveryEmailGroup').style.display = ch === 'email' ? 'flex' : 'none';
@@ -1338,13 +1803,19 @@
   }
 
   async function restoreFromCloudSnapshot() {
+    const pulled = await pullVaultFromCloud(false);
+    if (pulled) {
+      alert('تمت استعادة البيانات من الخزنة السحابية (RLS) بنجاح.');
+      return;
+    }
     const rawEnc = localStorage.getItem('tajer_pro_cloud_mirror_enc') || localStorage.getItem((appState.setup.mobileFile || 'tajer-pro-mobile-data.json') + '.enc');
-    if (!rawEnc) return alert('لا توجد نسخة مشفّرة محفوظة مسبقاً على هذا الجهاز.');
+    if (!rawEnc) return alert('لا توجد نسخة محفوظة على السحابة أو على هذا الجهاز.');
     try {
       const env = JSON.parse(rawEnc);
       const parsed = await decryptPayload(env, getDeviceVaultSecret());
       if (parsed && parsed.data) {
         appState = { ...INITIAL_STATE, ...parsed.data };
+        applyBrandLogo();
         applyLanguage(appState.language || 'ar');
         await persistAll('استعادة بيانات التاجر من النسخة المشفّرة');
         populateCurrencySelects();
@@ -1415,46 +1886,6 @@
     if (document.getElementById('owner').classList.contains('active')) showTab('pos');
     persistAll('تبديل إلى وضع عامل');
     renderAll();
-  }
-
-  function openSetupModal() {
-    populateLanguages();
-    document.getElementById('setupAccountType').value = appState.mode === 'owner' ? 'owner' : 'worker';
-    document.getElementById('setupPhoneNumber').value = appState.setup.phoneNumber || '';
-    document.getElementById('setupPasswordInput').value = '';
-    document.getElementById('forgotPassBox').style.display = 'none';
-    document.getElementById('resetStatusMsg').textContent = '';
-
-    document.getElementById('setupOwnerName').value = appState.setup.ownerName || '';
-    document.getElementById('setupOwnerEmail').value = appState.setup.ownerEmail || '';
-    document.getElementById('setupOwnerEmailPass').value = appState.setup.ownerEmailPass || '';
-    document.getElementById('autoGeneratedWorkerPassDisplay').value = appState.autoWorkerPass || '';
-
-    document.getElementById('setupWorkerEmail').value = appState.setup.workerEmail || '';
-    document.getElementById('setupWorkerEmailPass').value = appState.setup.workerEmailPass || '';
-    document.getElementById('workerInternalEmailBadge').textContent =
-      (appState.setup.workerEmail ? appState.setup.workerEmail : 'إيميل العامل') + ' — مقيد داخل البرنامج فقط (لا يُستخدم خارجه)';
-
-    document.getElementById('setupVaultUrl').value = appState.vault.url || '';
-    document.getElementById('setupApkUrl').value = appState.vault.apkUrl || '';
-    document.getElementById('setupTestUrl').value = appState.vault.testUrl || '';
-    document.getElementById('setupBackupEmail').value = appState.setup.backupEmail || '';
-    document.getElementById('setupDriveRef').value = appState.setup.driveRef || '';
-    document.getElementById('setupMobileFile').value = appState.setup.mobileFile || 'tajer-pro-mobile-data.json';
-    document.getElementById('setupAutoBackupOnError').value = appState.setup.autoBackupOnError || 'yes';
-
-    renderSetupRoleFields();
-    document.getElementById('setupModal').classList.add('open');
-  }
-
-  function closeSetupModal() {
-    document.getElementById('setupModal').classList.remove('open');
-  }
-
-  function renderSetupRoleFields() {
-    const t = document.getElementById('setupAccountType').value;
-    document.getElementById('setupOwnerFields').style.display = t === 'owner' ? 'block' : 'none';
-    document.getElementById('setupWorkerFields').style.display = t === 'worker' ? 'block' : 'none';
   }
 
   function openForgotPasswordFlow() {
@@ -1549,22 +1980,31 @@
     renderAll();
   }
 
-  function saveVaultAndApkConfig() {
+  async function saveVaultAndApkConfig() {
+    const cUrl = sanitizeText(document.getElementById('cloudProjectUrlInput').value, 250);
+    const cKey = document.getElementById('cloudAnonKeyInput').value.trim();
     const vUrl = sanitizeText(document.getElementById('vaultUrlInput').value, 300);
     const aUrl = sanitizeText(document.getElementById('apkUrlInput').value, 300);
     const shaVal = sanitizeText(document.getElementById('apkSha256Input').value, 128).toLowerCase();
+
+    if (cUrl && !isSafeHttpsUrl(cUrl)) return alert('رابط مشروع السحابة يجب أن يبدأ بـ https://.');
     if (vUrl && !isSafeHttpsUrl(vUrl)) return alert('رابط الخزنة يجب أن يبدأ بـ https://.');
     if (aUrl && !isSafeHttpsUrl(aUrl)) return alert('رابط APK يجب أن يبدأ بـ https://.');
     if (shaVal && !/^[a-f0-9]{64}$/.test(shaVal)) {
       return alert('بصمة SHA-256 يجب أن تكون 64 حرفاً ست عشرياً (0-9 و a-f).');
     }
+
+    if (cUrl) appState.vault.cloudUrl = cUrl;
+    if (cKey) appState.vault.cloudAnonKey = cKey;
     appState.vault.url = vUrl;
     appState.vault.key = sanitizeText(document.getElementById('vaultKeyInput').value, 120);
     appState.vault.apkUrl = aUrl;
     appState.vault.apkSha256 = shaVal;
-    persistAll('تحديث ربط الخزنة ورابط APK وبصمة SHA-256');
+    initSupabaseClientIfReady();
+
+    await persistAll('تحديث ربط الخزنة والسحابة ورابط APK وبصمة SHA-256');
     renderVaultAndBilling();
-    alert('تم حفظ إعدادات الربط الآمن ورابط APK وبصمة التحقق.');
+    alert('تم حفظ إعدادات الخزنة والمزامنة بنجاح.');
   }
 
   function downloadApkNow() {
@@ -1648,6 +2088,11 @@
   }
 
   function renderVaultAndBilling() {
+    document.getElementById('cloudProjectUrlInput').value = appState.vault.cloudUrl || '';
+    if (appState.vault.cloudAnonKey && !document.getElementById('cloudAnonKeyInput').value) {
+      document.getElementById('cloudAnonKeyInput').value = appState.vault.cloudAnonKey;
+    }
+    document.getElementById('cloudAuthEmailInput').value = appState.vault.cloudEmail || '';
     document.getElementById('vaultUrlInput').value = appState.vault.url || '';
     document.getElementById('vaultKeyInput').value = appState.vault.key || '';
     document.getElementById('apkUrlInput').value = appState.vault.apkUrl || '';
@@ -1655,12 +2100,16 @@
     document.getElementById('testLinkInput').value = appState.vault.testUrl || '';
     document.getElementById('autoBackupAfterApkError').checked = appState.vault.autoBackupAfterApkError !== false;
 
-    const linked = Boolean(appState.vault.url || appState.vault.key);
-    document.getElementById('vaultStatusBadge').textContent = linked ? 'الخزنة: مرتبطة' : 'الخزنة: جاهزة للربط';
+    const linked = Boolean(appState.vault.url || appState.vault.key || appState.vault.cloudConnected);
+    document.getElementById('vaultStatusBadge').textContent = appState.vault.cloudConnected
+      ? 'الخزنة: سحابية (RLS)'
+      : (linked ? 'الخزنة: مرتبطة' : 'الخزنة: جاهزة للربط');
+
     const shaInfo = appState.vault.apkSha256 ? ` | بصمة APK: ${appState.vault.apkSha256.slice(0, 16)}...` : '';
+    const cloudSyncText = appState.vault.lastCloudSyncAt ? ` | آخر مزامنة سحابية: ${appState.vault.lastCloudSyncAt}` : '';
     document.getElementById('vaultSyncStatus').textContent = linked
-      ? `مرتبط بالخزنة: ${appState.vault.url || 'معرّف مفعّل'}${shaInfo}`
-      : `أدخل رابط الخزنة أو المعرّف لحفظ الربط.${shaInfo}`;
+      ? `الخزنة: ${appState.vault.url || 'معرّف مفعّل'}${cloudSyncText}${shaInfo}`
+      : `أدخل بيانات السحابة أو رابط الخزنة لحفظ الربط.${shaInfo}`;
 
     if (appState.vault.lastAutoUpdateAt) {
       document.getElementById('testAutoUpdateStatus').textContent =
@@ -1672,10 +2121,11 @@
   function renderRecoveryInputs() {
     const emailEl = document.getElementById('recoveryEmailInput');
     const phoneEl = document.getElementById('recoveryPhoneInput');
-    if (emailEl && !emailEl.value) emailEl.value = appState.setup.ownerEmail || appState.setup.backupEmail || '';
+    if (emailEl && !emailEl.value) emailEl.value = appState.setup.ownerEmail || appState.setup.backupEmail || appState.vault.cloudEmail || '';
     if (phoneEl && !phoneEl.value) phoneEl.value = appState.setup.phoneNumber || '';
   }
 
+  // الباركود والبيع
   async function toggleScanner(mode) {
     const box = document.getElementById(mode === 'pos' ? 'scanBoxPos' : 'scanBoxPur');
     if (box.classList.contains('open')) {
@@ -1695,8 +2145,7 @@
           const cleanCode = sanitizeText(code, 60);
           if (mode === 'pos') {
             document.getElementById('barcodeInput').value = cleanCode;
-            previewScannedProduct();
-            addScannedToCart();
+            onBarcodeOrNameChange(true);
           } else {
             document.getElementById('purCode').value = cleanCode;
             const found = appState.products.find(p => p.code === cleanCode);
@@ -1731,102 +2180,197 @@
     return appState.products.find(p => p.code.toLowerCase() === clean || p.name.toLowerCase().includes(clean));
   }
 
-  function previewScannedProduct() {
-    const q = document.getElementById('barcodeInput').value;
-    const box = document.getElementById('scannedPreview');
-    const p = findProductByQuery(q);
-    if (!p) return box.classList.remove('show');
-    box.classList.add('show');
-    box.innerHTML = `الصنف: <strong>${sanitizeText(p.name)}</strong> | النوع: ${p.unit === 'weight' ? 'وزن (كغ)' : 'قطعة'} | السعر: <strong>${p.sellPrice} ${p.curr}</strong> | المتوفر: ${p.qty}`;
-  }
+  function onBarcodeOrNameChange(fromScan = false) {
+    const q = sanitizeText(document.getElementById('barcodeInput').value, 100);
+    const existingCard = document.getElementById('existingItemCard');
+    const newCard = document.getElementById('newItemCard');
 
-  function convertAmount(amount, fromCode, toCode) {
-    if (fromCode === toCode) return amount;
-    const fromRate = appState.rates[fromCode] || { toUsd: 1, toSyp: 15000 };
-    const toRate = appState.rates[toCode] || { toUsd: 1, toSyp: 15000 };
-    const inUsd = amount * fromRate.toUsd;
-    if (toCode === 'USD') return +inUsd.toFixed(2);
-    if (toCode === 'SYP') return Math.round(inUsd * appState.rates.SYP.toSyp);
-    return +(inUsd / toRate.toUsd).toFixed(2);
-  }
+    if (!q) {
+      activeExistingProduct = null;
+      existingCard.style.display = 'none';
+      if (!fromScan) newCard.style.display = 'none';
+      return;
+    }
 
-  function addScannedToCart() {
-    const q = document.getElementById('barcodeInput').value;
-    const qty = parseFloat(document.getElementById('scanQty').value) || 1;
-    const p = findProductByQuery(q);
-    if (!p) return alert('الصنف غير موجود؛ يمكنك إضافته من خانة الأصناف/الأوزان الجديدة بالأسفل.');
-    const invCurr = document.getElementById('saleCurrencySelect').value;
-    appState.cart.push({
-      code: p.code, name: p.name, unit: p.unit, qty,
-      sellPrice: convertAmount(p.sellPrice, p.curr, invCurr),
-      buyPrice: convertAmount(p.buyPrice, p.curr, invCurr),
-      baseCurr: p.curr, baseSellPrice: p.sellPrice
-    });
-    document.getElementById('barcodeInput').value = '';
-    document.getElementById('scannedPreview').classList.remove('show');
-    renderCart();
-  }
-
-  function renderPosBatchRows() {
-    const wrap = document.getElementById('posBatchRows');
-    wrap.innerHTML = posBatchDraft.map((r, i) => `
-      <div class="form-row" style="margin-bottom:6px;">
-        <div class="form-group"><input type="text" placeholder="كود/باركود" value="${sanitizeText(r.code)}" oninput="handlePosRowInput(${i}, 'code', this.value)" /></div>
-        <div class="form-group"><input type="text" placeholder="اسم الصنف" value="${sanitizeText(r.name)}" oninput="handlePosRowInput(${i}, 'name', this.value)" /></div>
-        <div class="form-group">
-          <select onchange="handlePosRowInput(${i}, 'unit', this.value)">
-            <option value="piece" ${r.unit==='piece'?'selected':''}>قطعة</option>
-            <option value="weight" ${r.unit==='weight'?'selected':''}>وزن (كغ)</option>
-          </select>
-        </div>
-        <div class="form-group"><input type="number" step="0.001" placeholder="الكمية/الوزن" value="${r.qty}" oninput="handlePosRowInput(${i}, 'qty', parseFloat(this.value)||0)" /></div>
-        <div class="form-group"><input type="number" step="0.01" placeholder="سعر الشراء" value="${r.buyPrice||''}" oninput="handlePosRowInput(${i}, 'buyPrice', parseFloat(this.value)||0)" /></div>
-        <div class="form-group"><input type="number" step="0.01" placeholder="سعر المبيع" value="${r.sellPrice||''}" oninput="handlePosRowInput(${i}, 'sellPrice', parseFloat(this.value)||0)" /></div>
-        <div class="form-group">
-          <select onchange="handlePosRowInput(${i}, 'curr', this.value)">
-            ${CURRENCIES_META.map(c => `<option value="${c.code}" ${r.curr===c.code?'selected':''}>${c.code}</option>`).join('')}
-          </select>
-        </div>
-      </div>
-    `).join('');
-  }
-
-  function handlePosRowInput(idx, field, val) {
-    posBatchDraft[idx][field] = typeof val === 'string' ? sanitizeText(val, 100) : val;
-    if (idx === posBatchDraft.length - 1 && (posBatchDraft[idx].name.trim() || posBatchDraft[idx].sellPrice > 0)) {
-      posBatchDraft.push({ code: '', name: '', unit: 'piece', qty: 1, buyPrice: 0, sellPrice: 0, curr: 'USD' });
-      renderPosBatchRows();
+    const found = findProductByQuery(q);
+    if (found) {
+      activeExistingProduct = found;
+      newCard.style.display = 'none';
+      existingCard.style.display = 'block';
+      document.getElementById('existingItemInfo').innerHTML =
+        `الصنف: <strong>${sanitizeText(found.name)}</strong> (${sanitizeText(found.code)}) | النوع: <strong>${found.unit === 'weight' ? 'وزن (كغ)' : 'قطعة'}</strong> | السعر: <strong>${formatMoney(found.sellPrice, found.curr)}</strong> | المتوفر بالمخزون: <strong>${found.qty}</strong>`;
+      document.getElementById('existingSellQty').value = '1';
+    } else if (fromScan) {
+      activeExistingProduct = null;
+      existingCard.style.display = 'none';
+      openNewItemFormForCode(q);
+    } else {
+      activeExistingProduct = null;
+      existingCard.style.display = 'none';
     }
   }
 
-  function addPosBatchRow() {
-    posBatchDraft.push({ code: '', name: '', unit: 'piece', qty: 1, buyPrice: 0, sellPrice: 0, curr: 'USD' });
-    renderPosBatchRows();
+  function handleBarcodeEnter() {
+    const q = sanitizeText(document.getElementById('barcodeInput').value, 100);
+    if (!q) return;
+    const found = findProductByQuery(q);
+    if (found) {
+      activeExistingProduct = found;
+      addExistingItemToCustomerBill();
+    } else {
+      openNewItemFormForCode(q);
+    }
   }
 
-  function commitPosBatchRows() {
-    const invCurr = document.getElementById('saleCurrencySelect').value;
-    let added = 0;
-    posBatchDraft.forEach(r => {
-      const cleanName = sanitizeText(r.name, 100);
-      if (!cleanName || !r.sellPrice) return;
-      const code = sanitizeText(r.code, 60) || ('622' + Math.floor(1000 + Math.random() * 9000));
-      appState.products.push({
-        code, name: cleanName, unit: r.unit, qty: r.qty || 1,
-        buyPrice: r.buyPrice || 0, sellPrice: r.sellPrice, curr: r.curr, isWholesale: false
-      });
-      appState.cart.push({
-        code, name: cleanName, unit: r.unit, qty: r.qty || 1,
-        sellPrice: convertAmount(r.sellPrice, r.curr, invCurr),
-        buyPrice: convertAmount(r.buyPrice || 0, r.curr, invCurr),
-        baseCurr: r.curr, baseSellPrice: r.sellPrice
-      });
-      added++;
+  function openNewItemFormForCode(prefillCode = '') {
+    const q = sanitizeText(prefillCode || document.getElementById('barcodeInput').value, 100);
+    lastSavedNewProduct = null;
+    document.getElementById('existingItemCard').style.display = 'none';
+    document.getElementById('newItemCard').style.display = 'block';
+    document.getElementById('newItemSavedBadge').textContent = '';
+    document.getElementById('sellSavedNewItemRow').style.display = 'none';
+
+    const looksLikeBarcode = /^[0-9A-Za-z\-_]+$/.test(q) && q.length >= 3;
+    document.getElementById('newItemCode').value = looksLikeBarcode ? q : '';
+    document.getElementById('newItemName').value = looksLikeBarcode ? '' : q;
+    document.getElementById('newItemUnit').value = 'piece';
+    document.getElementById('newItemStockQty').value = '1';
+    document.getElementById('newItemBuyPrice').value = '';
+    document.getElementById('newItemSellPrice').value = '';
+  }
+
+  function closeNewItemCard() {
+    document.getElementById('newItemCard').style.display = 'none';
+    lastSavedNewProduct = null;
+  }
+
+  function saveNewItemToStockOnly() {
+    const name = sanitizeText(document.getElementById('newItemName').value, 100);
+    const code = sanitizeText(document.getElementById('newItemCode').value, 60) || ('622' + Math.floor(1000 + Math.random() * 9000));
+    const unit = document.getElementById('newItemUnit').value;
+    const stockQty = parseFloat(document.getElementById('newItemStockQty').value) || 0;
+    const buyPrice = parseFloat(document.getElementById('newItemBuyPrice').value) || 0;
+    const sellPrice = parseFloat(document.getElementById('newItemSellPrice').value) || 0;
+    const curr = document.getElementById('newItemCurr').value || 'USD';
+
+    if (!name || !sellPrice || stockQty <= 0) {
+      return alert('أدخل اسم الصنف الجديد والكمية/الوزن وسعر المبيع أولاً.');
+    }
+
+    let prod = appState.products.find(p => p.code === code || p.name === name);
+    if (prod) {
+      prod.qty = +(prod.qty + stockQty).toFixed(3);
+      prod.buyPrice = buyPrice || prod.buyPrice;
+      prod.sellPrice = sellPrice;
+      prod.curr = curr;
+      prod.unit = unit;
+    } else {
+      prod = { code, name, unit, qty: stockQty, buyPrice, sellPrice, curr, isWholesale: buyPrice > 0 };
+      appState.products.push(prod);
+    }
+
+    lastSavedNewProduct = prod;
+    document.getElementById('newItemSavedBadge').textContent = `✅ تم حفظ "${name}" بالمخزون (${stockQty})`;
+    document.getElementById('sellSavedNewItemRow').style.display = 'flex';
+    document.getElementById('newItemCustomerSellQty').value = '1';
+    persistAll('حفظ صنف جديد بالمخزون من شاشة الباركود');
+    renderStock();
+  }
+
+  function addSavedNewItemToCustomerBill() {
+    if (!lastSavedNewProduct) return alert('اضغط أولاً على «1. حفظ الصنف بالمخزون».');
+    const sellQty = parseFloat(document.getElementById('newItemCustomerSellQty').value) || 0;
+    if (sellQty <= 0) return alert('أدخل العدد أو الوزن المباع للزبون.');
+
+    const invCurr = document.getElementById('saleCurrencySelect').value || 'USD';
+    appState.cart.push({
+      code: lastSavedNewProduct.code,
+      name: lastSavedNewProduct.name,
+      unit: lastSavedNewProduct.unit,
+      qty: sellQty,
+      sellPrice: convertAmount(lastSavedNewProduct.sellPrice, lastSavedNewProduct.curr, invCurr, 'sell'),
+      buyPrice: convertAmount(lastSavedNewProduct.buyPrice || 0, lastSavedNewProduct.curr, invCurr, 'buy'),
+      baseCurr: lastSavedNewProduct.curr,
+      baseSellPrice: lastSavedNewProduct.sellPrice,
+      baseBuyPrice: lastSavedNewProduct.buyPrice || 0
     });
-    if (!added) return alert('أدخل اسم الصنف وسعر المبيع في صف واحد على الأقل.');
-    posBatchDraft = [{ code: '', name: '', unit: 'piece', qty: 1, buyPrice: 0, sellPrice: 0, curr: 'USD' }];
-    persistAll('إضافة أصناف/أوزان جديدة للبيع والمخزون');
-    renderAll();
+
+    document.getElementById('barcodeInput').value = '';
+    closeNewItemCard();
+    renderCart();
+  }
+
+  function addExistingItemToCustomerBill() {
+    if (!activeExistingProduct) return alert('اختر صنفاً مسجلاً أولاً.');
+    const sellQty = parseFloat(document.getElementById('existingSellQty').value) || 0;
+    if (sellQty <= 0) return alert('أدخل العدد أو الوزن المباع للزبون.');
+
+    const invCurr = document.getElementById('saleCurrencySelect').value || 'USD';
+    appState.cart.push({
+      code: activeExistingProduct.code,
+      name: activeExistingProduct.name,
+      unit: activeExistingProduct.unit,
+      qty: sellQty,
+      sellPrice: convertAmount(activeExistingProduct.sellPrice, activeExistingProduct.curr, invCurr, 'sell'),
+      buyPrice: convertAmount(activeExistingProduct.buyPrice || 0, activeExistingProduct.curr, invCurr, 'buy'),
+      baseCurr: activeExistingProduct.curr,
+      baseSellPrice: activeExistingProduct.sellPrice,
+      baseBuyPrice: activeExistingProduct.buyPrice || 0
+    });
+
+    document.getElementById('barcodeInput').value = '';
+    document.getElementById('existingItemCard').style.display = 'none';
+    activeExistingProduct = null;
+    renderCart();
+  }
+
+  function convertAmount(amount, fromCode, toCode, side = 'sell') {
+    const val = Number(amount || 0);
+    if (!val || fromCode === toCode) return val;
+    const fromRate = appState.rates[fromCode] || { toUsd: 1, buySyp: 14900, sellSyp: 15000, toSyp: 15000 };
+    const toRate = appState.rates[toCode] || { toUsd: 1, buySyp: 14900, sellSyp: 15000, toSyp: 15000 };
+    const usdRateObj = appState.rates.USD || { buySyp: 14900, sellSyp: 15000, toSyp: 15000 };
+    const usdSyp = side === 'buy'
+      ? (usdRateObj.buySyp || usdRateObj.sellSyp || usdRateObj.toSyp || 14900)
+      : (usdRateObj.sellSyp || usdRateObj.buySyp || usdRateObj.toSyp || 15000);
+
+    const fromSyp = fromCode === 'SYP'
+      ? 1
+      : (side === 'buy' ? (fromRate.buySyp || fromRate.sellSyp || usdSyp) : (fromRate.sellSyp || fromRate.buySyp || usdSyp));
+    const toSyp = toCode === 'SYP'
+      ? 1
+      : (side === 'buy' ? (toRate.buySyp || toRate.sellSyp || usdSyp) : (toRate.sellSyp || toRate.buySyp || usdSyp));
+
+    const inSyp = val * fromSyp;
+    const outVal = inSyp / toSyp;
+    return toCode === 'SYP' ? Math.round(outVal) : +outVal.toFixed(4);
+  }
+
+  function calculateCurrencyConversion() {
+    const amt = parseFloat(document.getElementById('calcAmountInput').value) || 0;
+    const fromC = document.getElementById('calcFromCurr').value || 'USD';
+    const toC = document.getElementById('calcToCurr').value || 'SYP';
+    const side = document.getElementById('calcPriceSide').value || 'sell';
+    const res = convertAmount(amt, fromC, toC, side);
+    lastCalcFormatted = formatMoney(res, toC);
+    document.getElementById('calcOutputResult').textContent =
+      `النتيجة (${side === 'buy' ? 'سعر الشراء' : 'سعر المبيع'}): ${formatMoney(amt, fromC)} = ${lastCalcFormatted}`;
+  }
+
+  function swapCalcCurrencies() {
+    const f = document.getElementById('calcFromCurr');
+    const t = document.getElementById('calcToCurr');
+    const tmp = f.value;
+    f.value = t.value;
+    t.value = tmp;
+    calculateCurrencyConversion();
+  }
+
+  function copyCalcResult() {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(lastCalcFormatted).catch(() => {});
+    }
+    alert('تم نسخ النتيجة: ' + lastCalcFormatted);
   }
 
   function toggleCustomerRequirement() {
@@ -1854,7 +2398,7 @@
     }).join('');
     const otherCurr = curr === 'USD' ? 'SYP' : 'USD';
     document.getElementById('cartMainTotal').textContent = formatMoney(total, curr);
-    document.getElementById('cartDualTotal').textContent = 'مقابل: ' + formatMoney(convertAmount(total, curr, otherCurr), otherCurr);
+    document.getElementById('cartDualTotal').textContent = 'مقابل: ' + formatMoney(convertAmount(total, curr, otherCurr, 'sell'), otherCurr);
   }
 
   function clearCart() {
@@ -1868,26 +2412,56 @@
     const customer = sanitizeText(document.getElementById('saleCustomerInput').value, 100);
     if (saleType === 'credit' && !customer) return alert('يرجى كتابة اسم الزبون لأن البيع مؤجل.');
     const curr = document.getElementById('saleCurrencySelect').value;
-    const total = appState.cart.reduce((sum, it) => sum + it.qty * it.sellPrice, 0);
-    const totalUsd = convertAmount(total, curr, 'USD');
-    const totalSyp = convertAmount(total, curr, 'SYP');
-    const nowStr = new Date().toLocaleString('ar-SY');
 
-    const itemsSnapshot = appState.cart.map(it => ({
-      code: it.code, name: sanitizeText(it.name), unit: it.unit, qty: it.qty,
-      priceAtSale: it.sellPrice, currAtSale: curr,
-      baseCurr: it.baseCurr || curr, baseSellPrice: it.baseSellPrice || it.sellPrice
-    }));
+    let totalSell = 0;
+    let totalWholesaleCost = 0;
+
+    const itemsSnapshot = appState.cart.map(it => {
+      const prod = appState.products.find(p => p.code === it.code);
+      const unitBuyInCurr = prod
+        ? convertAmount(prod.buyPrice || 0, prod.curr, curr, 'buy')
+        : (it.buyPrice || 0);
+      totalSell += it.qty * it.sellPrice;
+      totalWholesaleCost += it.qty * unitBuyInCurr;
+      return {
+        code: it.code,
+        name: sanitizeText(it.name),
+        unit: it.unit,
+        qty: it.qty,
+        priceAtSale: it.sellPrice,
+        wholesaleCostAtSale: unitBuyInCurr,
+        currAtSale: curr,
+        baseCurr: it.baseCurr || curr,
+        baseSellPrice: it.baseSellPrice || it.sellPrice
+      };
+    });
 
     appState.cart.forEach(it => {
       const prod = appState.products.find(p => p.code === it.code);
       if (prod) prod.qty = Math.max(0, +(prod.qty - it.qty).toFixed(3));
     });
 
+    const totalUsd = convertAmount(totalSell, curr, 'USD', 'sell');
+    const totalSyp = convertAmount(totalSell, curr, 'SYP', 'sell');
+    const wholesaleUsd = convertAmount(totalWholesaleCost, curr, 'USD', 'buy');
+    const wholesaleSyp = convertAmount(totalWholesaleCost, curr, 'SYP', 'buy');
+    const todayIso = getTodayIsoDate();
+    const nowStr = new Date().toLocaleString('ar-SY');
+    const saleId = 'S-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900);
+
     const record = {
-      id: 'S-' + (1000 + appState.sales.length + 1),
-      date: nowStr, saleType, customer: customer || 'زبون كاش',
-      curr, total, totalUsd, totalSyp, items: itemsSnapshot
+      id: saleId,
+      isoDate: todayIso,
+      date: nowStr,
+      saleType,
+      customer: customer || 'زبون كاش',
+      curr,
+      total: totalSell,
+      totalUsd,
+      totalSyp,
+      wholesaleTotalUsd: wholesaleUsd,
+      wholesaleTotalSyp: wholesaleSyp,
+      items: itemsSnapshot
     };
     appState.sales.unshift(record);
     if (saleType === 'credit') appState.creditSales.unshift(record);
@@ -1896,6 +2470,38 @@
     document.getElementById('saleCustomerInput').value = '';
     persistAll(saleType === 'credit' ? 'تسجيل بيع مؤجل' : 'تسجيل بيع كاش');
     renderAll();
+  }
+
+  function cancelAndDeleteSale(saleIdx) {
+    const rec = appState.sales[saleIdx];
+    if (!rec) return;
+    (rec.items || []).forEach(it => {
+      const prod = appState.products.find(p => p.code === it.code || p.name === it.name);
+      if (prod) prod.qty = +(prod.qty + Number(it.qty || 0)).toFixed(3);
+    });
+    if (rec.saleType === 'credit') {
+      const cIdx = appState.creditSales.findIndex(d => d.id === rec.id || (d.date === rec.date && d.customer === rec.customer && d.total === rec.total));
+      if (cIdx >= 0) appState.creditSales.splice(cIdx, 1);
+    }
+    appState.sales.splice(saleIdx, 1);
+    persistAll('إلغاء وحذف فاتورة بيع وإعادة الكميات للمخزون');
+    renderAll();
+  }
+
+  function renderSalesHistory() {
+    const body = document.getElementById('salesHistoryTableBody');
+    if (!body) return;
+    body.innerHTML = appState.sales.map((s, idx) => `
+      <tr>
+        <td>${sanitizeText(s.date)}</td>
+        <td>${s.saleType === 'credit' ? 'مؤجل' : 'كاش'}</td>
+        <td><strong>${sanitizeText(s.customer)}</strong></td>
+        <td>${(s.items || []).map(it => `${sanitizeText(it.name)} (${it.qty})`).join('، ')}</td>
+        <td class="usd">${formatMoney(s.totalUsd || 0, 'USD')}</td>
+        <td class="syp">${formatMoney(s.totalSyp || 0, 'SYP')}</td>
+        <td><button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="cancelAndDeleteSale(${idx})">↩️ إلغاء وحذف</button></td>
+      </tr>
+    `).join('');
   }
 
   function renderDebts() {
@@ -1912,11 +2518,11 @@
           const liveProd = appState.products.find(p => p.code === it.code);
           const liveVal = liveProd ? liveProd.sellPrice : it.baseSellPrice;
           const liveC = liveProd ? liveProd.curr : it.baseCurr;
-          unitPriceInCurr = convertAmount(liveVal, liveC, it.currAtSale);
+          unitPriceInCurr = convertAmount(liveVal, liveC, it.currAtSale, 'sell');
         }
         const sub = it.qty * unitPriceInCurr;
-        rowUsd += convertAmount(sub, it.currAtSale, 'USD');
-        rowSyp += convertAmount(sub, it.currAtSale, 'SYP');
+        rowUsd += convertAmount(sub, it.currAtSale, 'USD', 'sell');
+        rowSyp += convertAmount(sub, it.currAtSale, 'SYP', 'sell');
         return `${sanitizeText(it.name)} (${it.qty} ${it.unit === 'weight' ? 'كغ' : 'قطعة'})`;
       }).join('، ');
 
@@ -1929,7 +2535,10 @@
         <td>${itemsText}</td>
         <td class="usd">${formatMoney(rowUsd, 'USD')}</td>
         <td class="syp">${formatMoney(rowSyp, 'SYP')}</td>
-        <td><button class="btn btn-outline" style="padding:3px 8px; font-size:11px;" onclick="settleDebt(${idx})">تسديد</button></td>
+        <td style="display:flex; gap:4px;">
+          <button class="btn btn-outline" style="padding:3px 8px; font-size:11px;" onclick="settleDebt(${idx})">تسديد</button>
+          <button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="deleteDebtDirect(${idx})">حذف</button>
+        </td>
       </tr>`;
     }).join('');
 
@@ -1942,6 +2551,24 @@
     appState.creditSales.splice(idx, 1);
     persistAll('تسديد دين مؤجل');
     renderDebts();
+  }
+
+  function deleteDebtDirect(idx) {
+    const d = appState.creditSales[idx];
+    if (!d) return;
+    if (d.id) {
+      const sIdx = appState.sales.findIndex(s => s.id === d.id);
+      if (sIdx >= 0) {
+        (appState.sales[sIdx].items || []).forEach(it => {
+          const prod = appState.products.find(p => p.code === it.code || p.name === it.name);
+          if (prod) prod.qty = +(prod.qty + Number(it.qty || 0)).toFixed(3);
+        });
+        appState.sales.splice(sIdx, 1);
+      }
+    }
+    appState.creditSales.splice(idx, 1);
+    persistAll('حذف دين مؤجل مباشرة');
+    renderAll();
   }
 
   function addPurchaseItem() {
@@ -1967,6 +2594,7 @@
     }
 
     appState.purchases.unshift({
+      isoDate: getTodayIsoDate(),
       date: new Date().toLocaleString('ar-SY'),
       code, name, qty, buyPrice, sellPrice, curr,
       totalBuy: qty * buyPrice, isWholesale
@@ -1980,15 +2608,32 @@
     renderAll();
   }
 
+  function deleteProductDirect(prodIdx) {
+    if (!appState.products[prodIdx]) return;
+    appState.products.splice(prodIdx, 1);
+    persistAll('حذف صنف من المخزون مباشرة');
+    renderStock();
+  }
+
+  function undoAndDeletePurchase(purIdx) {
+    const pur = appState.purchases[purIdx];
+    if (!pur) return;
+    const prod = appState.products.find(p => p.code === pur.code || p.name === pur.name);
+    if (prod) prod.qty = Math.max(0, +(prod.qty - Number(pur.qty || 0)).toFixed(3));
+    appState.purchases.splice(purIdx, 1);
+    persistAll('تراجع وحذف عملية شراء');
+    renderStock();
+  }
+
   function renderStock() {
     let buySumUsd = 0, buySumSyp = 0, sellSumUsd = 0, sellSumSyp = 0;
-    document.getElementById('stockTableBody').innerHTML = appState.products.map(p => {
+    document.getElementById('stockTableBody').innerHTML = appState.products.map((p, idx) => {
       const rowBuy = p.qty * p.buyPrice;
       const rowSell = p.qty * p.sellPrice;
-      buySumUsd += convertAmount(rowBuy, p.curr, 'USD');
-      buySumSyp += convertAmount(rowBuy, p.curr, 'SYP');
-      sellSumUsd += convertAmount(rowSell, p.curr, 'USD');
-      sellSumSyp += convertAmount(rowSell, p.curr, 'SYP');
+      buySumUsd += convertAmount(rowBuy, p.curr, 'USD', 'buy');
+      buySumSyp += convertAmount(rowBuy, p.curr, 'SYP', 'buy');
+      sellSumUsd += convertAmount(rowSell, p.curr, 'USD', 'sell');
+      sellSumSyp += convertAmount(rowSell, p.curr, 'SYP', 'sell');
       return `<tr>
         <td>${sanitizeText(p.code)}</td>
         <td><strong>${sanitizeText(p.name)}</strong></td>
@@ -1998,6 +2643,7 @@
         <td>${formatMoney(rowBuy, p.curr)}</td>
         <td>${formatMoney(rowSell, p.curr)}</td>
         <td>${p.curr}</td>
+        <td><button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="deleteProductDirect(${idx})">حذف</button></td>
       </tr>`;
     }).join('');
 
@@ -2005,26 +2651,42 @@
       <div>مجموع المشتريات/المخزون: <span class="usd">${formatMoney(buySumUsd, 'USD')}</span> | <span class="syp">${formatMoney(buySumSyp, 'SYP')}</span></div>
       <div>مجموع المبيعات المتوقع للمخزون: <span class="usd">${formatMoney(sellSumUsd, 'USD')}</span> | <span class="syp">${formatMoney(sellSumSyp, 'SYP')}</span></div>
     `;
+
+    document.getElementById('purchasesHistoryBody').innerHTML = (appState.purchases || []).map((pur, idx) => `
+      <tr>
+        <td>${sanitizeText(pur.date)}</td>
+        <td>${sanitizeText(pur.code)}</td>
+        <td><strong>${sanitizeText(pur.name)}</strong></td>
+        <td>${pur.qty}</td>
+        <td>${formatMoney(pur.buyPrice, pur.curr)}</td>
+        <td>${pur.curr}</td>
+        <td><button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="undoAndDeletePurchase(${idx})">↩️ تراجع وحذف</button></td>
+      </tr>
+    `).join('');
+
     renderWholesaleStock();
   }
 
   function renderWholesaleStock() {
     const mode = document.getElementById('wholesalePriceMode').value;
-    const wholesaleItems = appState.products.filter(p => p.isWholesale);
-    document.getElementById('wholesaleTableBody').innerHTML = wholesaleItems.map(p => {
-      const unitBuy = mode === 'stock_time' ? +(p.buyPrice * 1.03).toFixed(2) : p.buyPrice;
-      const totalInCurr = p.qty * unitBuy;
-      const totalSyp = convertAmount(totalInCurr, p.curr, 'SYP');
-      const totalUsd = convertAmount(totalInCurr, p.curr, 'USD');
-      return `<tr>
-        <td><strong>${sanitizeText(p.name)}</strong></td>
-        <td>${p.qty} ${p.unit === 'weight' ? 'كغ' : 'قطعة'}</td>
-        <td>${formatMoney(unitBuy, p.curr)}</td>
-        <td>${formatMoney(p.sellPrice, p.curr)}</td>
-        <td class="syp">${formatMoney(totalSyp, 'SYP')}</td>
-        <td class="usd">${formatMoney(totalUsd, 'USD')}</td>
-      </tr>`;
-    }).join('');
+    document.getElementById('wholesaleTableBody').innerHTML = appState.products
+      .map((p, idx) => ({ p, idx }))
+      .filter(({ p }) => p.isWholesale)
+      .map(({ p, idx }) => {
+        const unitBuy = mode === 'stock_time' ? +(p.buyPrice * 1.03).toFixed(2) : p.buyPrice;
+        const totalInCurr = p.qty * unitBuy;
+        const totalSyp = convertAmount(totalInCurr, p.curr, 'SYP', 'buy');
+        const totalUsd = convertAmount(totalInCurr, p.curr, 'USD', 'buy');
+        return `<tr>
+          <td><strong>${sanitizeText(p.name)}</strong></td>
+          <td>${p.qty} ${p.unit === 'weight' ? 'كغ' : 'قطعة'}</td>
+          <td>${formatMoney(unitBuy, p.curr)}</td>
+          <td>${formatMoney(p.sellPrice, p.curr)}</td>
+          <td class="syp">${formatMoney(totalSyp, 'SYP')}</td>
+          <td class="usd">${formatMoney(totalUsd, 'USD')}</td>
+          <td><button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="deleteProductDirect(${idx})">حذف</button></td>
+        </tr>`;
+      }).join('');
   }
 
   function addExpenseWithAutoStock() {
@@ -2032,12 +2694,21 @@
     const amount = parseFloat(document.getElementById('expAmountInput').value) || 0;
     const curr = document.getElementById('expCurrInput').value;
     if (!type || !amount) return alert('أدخل نوع النفقة والمبلغ.');
-    appState.expenses.unshift({ date: new Date().toLocaleString('ar-SY'), type, amount, curr, autoStock: true });
+    appState.expenses.unshift({ isoDate: getTodayIsoDate(), date: new Date().toLocaleString('ar-SY'), type, amount, curr, autoStock: true });
     document.getElementById('expTypeInput').value = '';
     document.getElementById('expAmountInput').value = '';
     persistAll('تسجيل نفقة مع الجرد التلقائي');
     renderExpenses();
   }
+
+  function deleteExpenseDirect(expIdx) {
+    if (!appState.expenses[expIdx]) return;
+    appState.expenses.splice(expIdx, 1);
+    persistAll('حذف نفقة مباشرة');
+    renderExpenses();
+  }
+
+  let expBatchDraft = [{ type: '', amount: 0, curr: 'SYP' }];
 
   function renderExpenseAutoRows() {
     document.getElementById('expenseAutoRows').innerHTML = expBatchDraft.map((r, i) => `
@@ -2071,7 +2742,7 @@
     expBatchDraft.forEach(r => {
       const cleanType = sanitizeText(r.type, 100);
       if (!cleanType || !r.amount) return;
-      appState.expenses.unshift({ date: new Date().toLocaleString('ar-SY'), type: cleanType, amount: r.amount, curr: r.curr, autoStock: true });
+      appState.expenses.unshift({ isoDate: getTodayIsoDate(), date: new Date().toLocaleString('ar-SY'), type: cleanType, amount: r.amount, curr: r.curr, autoStock: true });
       count++;
     });
     if (!count) return;
@@ -2081,20 +2752,21 @@
   }
 
   function renderExpenses() {
-    document.getElementById('expensesTableBody').innerHTML = appState.expenses.map(e => `
+    document.getElementById('expensesTableBody').innerHTML = appState.expenses.map((e, idx) => `
       <tr>
         <td>${sanitizeText(e.date)}</td>
         <td><strong>${sanitizeText(e.type)}</strong></td>
         <td class="danger-txt">${formatMoney(e.amount, e.curr)}</td>
         <td>${e.curr}</td>
         <td>مُرحّل للجرد تلقائياً</td>
+        <td><button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="deleteExpenseDirect(${idx})">حذف</button></td>
       </tr>
     `).join('');
   }
 
   function populateCurrencySelects() {
     const opts = CURRENCIES_META.map(c => `<option value="${c.code}">${c.name} (${c.code})</option>`).join('');
-    ['saleCurrencySelect', 'purCurr', 'expCurrInput', 'pinCurrCode', 'marketCurrCode'].forEach(id => {
+    ['saleCurrencySelect', 'purCurr', 'expCurrInput', 'pinCurrCode', 'marketCurrCode', 'newItemCurr', 'calcFromCurr', 'calcToCurr'].forEach(id => {
       const el = document.getElementById(id);
       if (el) {
         const prev = el.value;
@@ -2102,28 +2774,51 @@
         if (prev) el.value = prev;
       }
     });
+    if (document.getElementById('calcFromCurr') && !document.getElementById('calcFromCurr').value) {
+      document.getElementById('calcFromCurr').value = 'USD';
+    }
+    if (document.getElementById('calcToCurr') && !document.getElementById('calcToCurr').value) {
+      document.getElementById('calcToCurr').value = 'SYP';
+    }
     syncMarketInput();
+    syncPinInputs();
+    calculateCurrencyConversion();
+  }
+
+  function syncPinInputs() {
+    const code = document.getElementById('pinCurrCode').value || 'USD';
+    const r = appState.rates[code] || { toUsd: 1, buySyp: 14900, sellSyp: 15000 };
+    document.getElementById('pinBuySyp').value = r.buySyp ?? r.toSyp ?? 14900;
+    document.getElementById('pinSellSyp').value = r.sellSyp ?? r.toSyp ?? 15000;
+    document.getElementById('pinCurrToUsd').value = Number(r.toUsd || 1).toFixed(6).replace(/\.?0+$/, '');
   }
 
   function syncMarketInput() {
-    const code = document.getElementById('marketCurrCode').value || 'AED';
-    const r = appState.rates[code] || { toUsd: 1, toSyp: 15000 };
-    document.getElementById('marketCurrToUsd').value = r.toUsd;
-    document.getElementById('marketCurrToSyp').value = r.toSyp;
+    const code = document.getElementById('marketCurrCode').value || 'USD';
+    const r = appState.rates[code] || { toUsd: 1, buySyp: 14900, sellSyp: 15000 };
+    document.getElementById('marketBuySyp').value = r.buySyp ?? r.toSyp ?? 14900;
+    document.getElementById('marketSellSyp').value = r.sellSyp ?? r.toSyp ?? 15000;
+    document.getElementById('marketCurrToUsd').value = Number(r.toUsd || 1).toFixed(6).replace(/\.?0+$/, '');
   }
 
   function pinCurrencyRate() {
     if (appState.mode !== 'owner') return alert('تثبيت سعر العملة متاح لصاحب المتجر فقط.');
     const code = document.getElementById('pinCurrCode').value;
+    const buySyp = parseFloat(document.getElementById('pinBuySyp').value);
+    const sellSyp = parseFloat(document.getElementById('pinSellSyp').value);
     const toUsd = parseFloat(document.getElementById('pinCurrToUsd').value);
-    const toSyp = parseFloat(document.getElementById('pinCurrToSyp').value);
-    if (!toUsd && !toSyp) return alert('أدخل السعر المثبّت مقابل الدولار أو الليرة.');
+    if (!buySyp && !sellSyp) return alert('أدخل سعر الشراء وسعر المبيع المثبّت.');
 
-    const finalToUsd = toUsd || (toSyp / (appState.rates.SYP.toSyp || 15000));
-    const finalToSyp = toSyp || +(finalToUsd * (appState.rates.SYP.toSyp || 15000)).toFixed(2);
+    const finalBuy = buySyp || sellSyp;
+    const finalSell = sellSyp || buySyp;
+    const usdSell = (appState.rates.USD && appState.rates.USD.sellSyp) || 15000;
+    const finalToUsd = code === 'USD' ? 1 : (toUsd || +(finalSell / usdSell).toFixed(6));
 
-    appState.rates[code] = { toUsd: finalToUsd, toSyp: finalToSyp, pinned: true };
-    logOwnerEvent('تثبيت سعر عملة', `تم تثبيت ${code} دون تحديث السوق (USD: ${finalToUsd}, SYP: ${finalToSyp})`, appState.setup.ownerName);
+    appState.rates[code] = { toUsd: finalToUsd, buySyp: finalBuy, sellSyp: finalSell, toSyp: finalSell, pinned: true };
+    if (code === 'USD' && appState.rates.SYP) {
+      appState.rates.SYP.toUsd = +(1 / finalSell).toFixed(6);
+    }
+    logOwnerEvent('تثبيت سعر عملة (مبيع وشراء)', `تم تثبيت ${code}: شراء ${finalBuy} / مبيع ${finalSell} ل.س`, appState.setup.ownerName);
     renderCurrencies();
   }
 
@@ -2132,17 +2827,25 @@
     if (appState.rates[code]?.pinned && appState.mode !== 'owner') {
       return alert('هذا السعر مثبّت من صاحب المتجر ولا يتم تحديثه تلقائياً.');
     }
+    const buySyp = parseFloat(document.getElementById('marketBuySyp').value) || 14900;
+    const sellSyp = parseFloat(document.getElementById('marketSellSyp').value) || 15000;
     const toUsd = parseFloat(document.getElementById('marketCurrToUsd').value) || 1;
-    const toSyp = parseFloat(document.getElementById('marketCurrToSyp').value) || 15000;
-    appState.rates[code] = { toUsd, toSyp, pinned: false };
-    persistAll('تحديث سعر السوق للعملة ' + code);
+    const usdSell = (appState.rates.USD && appState.rates.USD.sellSyp) || 15000;
+    const finalToUsd = code === 'USD' ? 1 : (toUsd || +(sellSyp / usdSell).toFixed(6));
+
+    appState.rates[code] = { toUsd: finalToUsd, buySyp, sellSyp, toSyp: sellSyp, pinned: false };
+    if (code === 'USD' && appState.rates.SYP) {
+      appState.rates.SYP.toUsd = +(1 / sellSyp).toFixed(6);
+    }
+    persistAll('تحديث سعر السوق (مبيع وشراء) للعملة ' + code);
     renderCurrencies();
   }
 
   function toggleShortcutCurrency(code) {
+    if (code === 'USD' || code === 'SYP') return;
     const i = appState.shortcutCurrencies.indexOf(code);
     if (i >= 0) {
-      if (appState.shortcutCurrencies.length > 1) appState.shortcutCurrencies.splice(i, 1);
+      appState.shortcutCurrencies.splice(i, 1);
     } else {
       appState.shortcutCurrencies.push(code);
     }
@@ -2151,53 +2854,178 @@
   }
 
   function renderCurrencies() {
-    document.getElementById('currencyShortcutsSelector').innerHTML = CURRENCIES_META.map(c => {
-      const checked = appState.shortcutCurrencies.includes(c.code) ? 'checked' : '';
-      return `<label style="display:inline-flex; align-items:center; gap:5px; background:#f0f9ff; padding:5px 9px; border-radius:6px; border:1px solid #7dd3fc; cursor:pointer;">
-        <input type="checkbox" ${checked} onchange="toggleShortcutCurrency('${c.code}')" /> ${c.name} (${c.code})
-      </label>`;
-    }).join('');
+    document.getElementById('currencyShortcutsSelector').innerHTML = CURRENCIES_META
+      .filter(c => c.code !== 'USD' && c.code !== 'SYP')
+      .map(c => {
+        const checked = appState.shortcutCurrencies.includes(c.code) ? 'checked' : '';
+        return `<label style="display:inline-flex; align-items:center; gap:5px; background:#f0f9ff; padding:5px 9px; border-radius:6px; border:1px solid #7dd3fc; cursor:pointer;">
+          <input type="checkbox" ${checked} onchange="toggleShortcutCurrency('${c.code}')" /> ${c.name} (${c.code})
+        </label>`;
+      }).join('');
 
-    document.getElementById('fxShortcutBar').innerHTML = appState.shortcutCurrencies.map(code => {
-      const r = appState.rates[code] || { toUsd: 1, toSyp: 15000, pinned: false };
-      const pinTag = r.pinned ? '📌' : '';
-      return `<span class="fx-chip">${pinTag} ${code}: ${r.toSyp.toLocaleString()} ل.س | ${r.toUsd}$</span>`;
-    }).join('');
+    const usdR = appState.rates.USD || { buySyp: 14900, sellSyp: 15000, pinned: false };
+    const sypR = appState.rates.SYP || { toUsd: +(1 / (usdR.sellSyp || 15000)).toFixed(6) };
+    const sypPer100kUsd = +((100000 / (usdR.sellSyp || 15000)).toFixed(2));
+
+    let fixedHtml = `
+      <span class="fx-chip-fixed">${usdR.pinned ? '📌 ' : ''}💵 USD: شراء ${(usdR.buySyp || usdR.toSyp).toLocaleString()} ل.س | مبيع ${(usdR.sellSyp || usdR.toSyp).toLocaleString()} ل.س</span>
+      <span class="fx-chip-fixed">🇸🇾 SYP: 100,000 ل.س = $${sypPer100kUsd} (1 ل.س = $${Number(sypR.toUsd || 0).toFixed(6)})</span>
+    `;
+
+    const extraChips = (appState.shortcutCurrencies || [])
+      .filter(code => code !== 'USD' && code !== 'SYP')
+      .map(code => {
+        const r = appState.rates[code] || { buySyp: 0, sellSyp: 0, pinned: false };
+        return `<span class="fx-chip">${r.pinned ? '📌 ' : ''}${code}: شراء ${(r.buySyp || 0).toLocaleString()} | مبيع ${(r.sellSyp || 0).toLocaleString()}</span>`;
+      }).join('');
+
+    document.getElementById('fxShortcutBar').innerHTML = fixedHtml + extraChips;
 
     document.getElementById('currenciesTableBody').innerHTML = CURRENCIES_META.map(c => {
-      const r = appState.rates[c.code] || { toUsd: 1, toSyp: 15000, pinned: false };
+      const r = appState.rates[c.code] || { toUsd: 1, buySyp: 14900, sellSyp: 15000, pinned: false };
       return `<tr>
         <td><strong>${c.name}</strong></td>
         <td>${c.code}</td>
-        <td class="usd">${r.toUsd} $</td>
-        <td class="syp">${r.toSyp.toLocaleString()} ل.س</td>
+        <td class="usd">${(r.buySyp ?? r.toSyp ?? 0).toLocaleString()} ل.س</td>
+        <td class="syp">${(r.sellSyp ?? r.toSyp ?? 0).toLocaleString()} ل.س</td>
+        <td>${Number(r.toUsd || 0).toFixed(6).replace(/\.?0+$/, '')} $</td>
         <td>${r.pinned ? '📌 مثبّت لصاحب المتجر' : 'سوق'}</td>
       </tr>`;
     }).join('');
+
+    calculateCurrencyConversion();
   }
 
-  function exportExcelAndShare(openWhatsapp) {
-    const dateStamp = new Date().toLocaleDateString('en-CA');
+  function exportDailyWhatsappExcel() {
+    const todayIso = getTodayIsoDate();
+    const dailySales = appState.sales.filter(s => (s.isoDate || (s.date || '').slice(0, 10)) === todayIso);
+    const dailyDebts = appState.creditSales.filter(d => (d.isoDate || (d.date || '').slice(0, 10)) === todayIso);
+    const dailyExpenses = appState.expenses.filter(e => (e.isoDate || (e.date || '').slice(0, 10)) === todayIso);
+
+    let sumSellUsd = 0, sumSellSyp = 0, sumWholesaleUsd = 0, sumWholesaleSyp = 0;
+    const dailySalesRows = dailySales.map(s => {
+      const wUsd = s.wholesaleTotalUsd ?? s.items.reduce((acc, it) => acc + convertAmount((it.wholesaleCostAtSale || 0) * it.qty, it.currAtSale, 'USD', 'buy'), 0);
+      const wSyp = s.wholesaleTotalSyp ?? s.items.reduce((acc, it) => acc + convertAmount((it.wholesaleCostAtSale || 0) * it.qty, it.currAtSale, 'SYP', 'buy'), 0);
+      sumSellUsd += s.totalUsd || 0;
+      sumSellSyp += s.totalSyp || 0;
+      sumWholesaleUsd += wUsd;
+      sumWholesaleSyp += wSyp;
+      return {
+        'التاريخ': s.date,
+        'نوع البيع': s.saleType === 'credit' ? 'مؤجل' : 'كاش',
+        'اسم الزبون': s.customer,
+        'الأصناف': s.items.map(it => `${it.name} (${it.qty})`).join('، '),
+        'سعر المبيعات (USD)': +(s.totalUsd || 0).toFixed(2),
+        'سعر الجملة لما بيع (USD)': +wUsd.toFixed(2),
+        'سعر المبيعات (SYP)': Math.round(s.totalSyp || 0),
+        'سعر الجملة لما بيع (SYP)': Math.round(wSyp)
+      };
+    });
+
+    const dailyDebtsRows = dailyDebts.map(d => ({
+      'التاريخ': d.date,
+      'اسم الزبون': d.customer,
+      'الأصناف المباعة': d.items.map(it => `${it.name} (${it.qty})`).join('، '),
+      'الدين (USD)': +(d.totalUsd || 0).toFixed(2),
+      'الدين (SYP)': Math.round(d.totalSyp || 0)
+    }));
+
+    const summarySheet = [{
+      'التاريخ اليومي': todayIso,
+      'مجموع سعر مبيعات اليوم (USD)': +sumSellUsd.toFixed(2),
+      'مجموع سعر الجملة لما بيع اليوم (USD)': +sumWholesaleUsd.toFixed(2),
+      'مجموع سعر مبيعات اليوم (SYP)': Math.round(sumSellSyp),
+      'مجموع سعر الجملة لما بيع اليوم (SYP)': Math.round(sumWholesaleSyp),
+      'عدد فواتير اليوم': dailySales.length,
+      'عدد ديون اليوم': dailyDebts.length
+    }];
+
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.sales), 'المبيعات');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.creditSales), 'المؤجل_والديون');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summarySheet), 'ملخص_عمل_اليوم');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dailySalesRows), 'مبيعات_اليوم_والجملة');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dailyDebtsRows), 'ديون_اليوم_بالاسم');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dailyExpenses), 'نفقات_اليوم');
+    XLSX.writeFile(wb, `TajerPro_Daily_${todayIso}.xlsx`);
+    persistAll('تصدير واتساب إكسل اليومي');
+
+    const phone = (appState.setup.phoneNumber || '').replace(/[^\d]/g, '');
+    const msg = encodeURIComponent(
+      `واتساب إكسل اليومي (${todayIso}):\n` +
+      `مبيعات اليوم: $${sumSellUsd.toFixed(2)} (${Math.round(sumSellSyp).toLocaleString()} ل.س)\n` +
+      `جملة المباع اليوم: $${sumWholesaleUsd.toFixed(2)} (${Math.round(sumWholesaleSyp).toLocaleString()} ل.س)\n` +
+      `تم حفظ ملف Excel اليومي.`
+    );
+    window.open(phone ? `https://wa.me/${phone}?text=${msg}` : `https://wa.me/?text=${msg}`, '_blank');
+  }
+
+  function exportFullReportAndSendWhatsapp(openWhatsapp) {
+    const todayIso = getTodayIsoDate();
+
+    let totalSellUsd = 0, totalSellSyp = 0, totalWholesaleSoldUsd = 0, totalWholesaleSoldSyp = 0;
+    const allSalesRows = appState.sales.map(s => {
+      const wUsd = s.wholesaleTotalUsd ?? s.items.reduce((acc, it) => acc + convertAmount((it.wholesaleCostAtSale || 0) * it.qty, it.currAtSale, 'USD', 'buy'), 0);
+      const wSyp = s.wholesaleTotalSyp ?? s.items.reduce((acc, it) => acc + convertAmount((it.wholesaleCostAtSale || 0) * it.qty, it.currAtSale, 'SYP', 'buy'), 0);
+      totalSellUsd += s.totalUsd || 0;
+      totalSellSyp += s.totalSyp || 0;
+      totalWholesaleSoldUsd += wUsd;
+      totalWholesaleSoldSyp += wSyp;
+      return {
+        'التاريخ': s.date,
+        'نوع البيع': s.saleType === 'credit' ? 'مؤجل' : 'كاش',
+        'اسم الزبون': s.customer,
+        'الأصناف': s.items.map(it => `${it.name} (${it.qty})`).join('، '),
+        'سعر المبيعات (USD)': +(s.totalUsd || 0).toFixed(2),
+        'سعر الجملة لما قد بيع (USD)': +wUsd.toFixed(2),
+        'سعر المبيعات (SYP)': Math.round(s.totalSyp || 0),
+        'سعر الجملة لما قد بيع (SYP)': Math.round(wSyp)
+      };
+    });
+
+    const allDebtsRows = appState.creditSales.map(d => ({
+      'التاريخ': d.date,
+      'اسم الزبون': d.customer,
+      'الأصناف المباعة': d.items.map(it => `${it.name} (${it.qty})`).join('، '),
+      'المجموع (USD)': +(d.totalUsd || 0).toFixed(2),
+      'المجموع (SYP)': Math.round(d.totalSyp || 0)
+    }));
+
+    const fullSummary = [{
+      'تاريخ النسخة الكاملة': todayIso,
+      'مجموع سعر المبيعات الكلي (USD)': +totalSellUsd.toFixed(2),
+      'مجموع سعر الجملة لما قد بيع (USD)': +totalWholesaleSoldUsd.toFixed(2),
+      'مجموع سعر المبيعات الكلي (SYP)': Math.round(totalSellSyp),
+      'مجموع سعر الجملة لما قد بيع (SYP)': Math.round(totalWholesaleSoldSyp),
+      'عدد الديون المسجلة': appState.creditSales.length,
+      'عدد المبيعات المسجلة': appState.sales.length
+    }];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(fullSummary), 'المجاميع_المبيع_والجملة');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(allSalesRows), 'المبيعات_بالتاريخ_والجملة');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(allDebtsRows), 'الديون_بالاسم_والأصناف');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.products), 'المخزون');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.purchases), 'المشتريات');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.expenses), 'النفقات');
-    XLSX.writeFile(wb, `TajerPro_Full_${dateStamp}.xlsx`);
-    persistAll('تصدير ورقة Excel بالتاريخ');
+    XLSX.writeFile(wb, `TajerPro_Full_Backup_${todayIso}.xlsx`);
+    persistAll('تصدير النسخة الكاملة المحدّثة بالتاريخ اليومي');
 
     if (openWhatsapp) {
       const phone = (appState.setup.phoneNumber || '').replace(/[^\d]/g, '');
-      const msg = encodeURIComponent(`تقرير تاجر برو بتاريخ ${dateStamp} — تم تصدير ورقة Excel الكاملة.`);
-      const url = phone ? `https://wa.me/${phone}?text=${msg}` : `https://wa.me/?text=${msg}`;
-      window.open(url, '_blank');
+      const msg = encodeURIComponent(
+        `النسخة الكاملة المحدّثة — تاجر برو (${todayIso}):\n` +
+        `مجموع سعر المبيعات: $${totalSellUsd.toFixed(2)} (${Math.round(totalSellSyp).toLocaleString()} ل.س)\n` +
+        `مجموع سعر الجملة لما قد بيع: $${totalWholesaleSoldUsd.toFixed(2)} (${Math.round(totalWholesaleSoldSyp).toLocaleString()} ل.س)\n` +
+        `الديون بالاسم والأصناف: ${appState.creditSales.length} سجل | المبيعات: ${appState.sales.length} سجل.`
+      );
+      window.open(phone ? `https://wa.me/${phone}?text=${msg}` : `https://wa.me/?text=${msg}`, '_blank');
     }
   }
 
   async function sendBackupNow(isAutoError) {
+    const todayIso = getTodayIsoDate();
     const rawSnapshot = {
       exportedAt: new Date().toISOString(),
+      dailyDate: todayIso,
       isAutoError,
       vault: appState.vault,
       setup: {
@@ -2214,15 +3042,15 @@
     const blob = new Blob([payload], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${isAutoError ? 'AutoError_' : 'Manual_'}${appState.setup.mobileFile || 'tajer-pro-backup'}.enc.json`;
+    a.download = `${isAutoError ? 'AutoError_' : 'FullBackup_'}${todayIso}_${appState.setup.mobileFile || 'tajer-pro.json'}.enc.json`;
     a.click();
 
     const phone = (appState.setup.phoneNumber || '').replace(/[^\d]/g, '');
     if (phone && !isAutoError) {
-      const msg = encodeURIComponent(`نسخة احتياطية مشفّرة من برنامج تاجر برو بتاريخ ${new Date().toLocaleDateString('en-CA')}.`);
+      const msg = encodeURIComponent(`نسخة احتياطية كاملة مشفّرة من برنامج تاجر برو بتاريخ ${todayIso}.`);
       window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
     } else if (!isAutoError) {
-      alert('تم تجهيز النسخة الاحتياطية المشفّرة وحفظها محلياً.');
+      alert('تم تنزيل النسخة الاحتياطية الكاملة المشفّرة بالتاريخ اليومي.');
     }
   }
 
@@ -2240,6 +3068,7 @@
           restored = parsed;
         }
         appState = { ...INITIAL_STATE, ...(restored.data ? restored.data : restored) };
+        applyBrandLogo();
         applyLanguage(appState.language || 'ar');
         await persistAll('استعادة كاملة للبيانات من النسخة الاحتياطية');
         populateCurrencySelects();
@@ -2308,9 +3137,9 @@
     renderCurrencies();
     renderVaultAndBilling();
     renderRecoveryInputs();
-    renderPosBatchRows();
     renderExpenseAutoRows();
     renderCart();
+    renderSalesHistory();
     renderDebts();
     renderStock();
     renderExpenses();
@@ -2320,6 +3149,7 @@
 
   (async function boot() {
     await loadEncryptedStateOnBoot();
+    applyBrandLogo();
     applyLanguage(appState.language || 'ar');
     populateCurrencySelects();
     renderAll();
