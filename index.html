@@ -57,6 +57,14 @@
     }
     .pill-online { border-color: #4ade80; color: #dcfce7; }
     .pill-offline { border-color: #facc15; color: #fef9c3; background: rgba(180,83,9,0.55); }
+    .sync-shortcut-btn {
+      background: rgba(15,23,42,0.35); color: #fef9c3; border: 1px solid #fde047;
+      padding: 4px 9px; border-radius: 20px; font-weight: 700; font-size: 11.5px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .sync-shortcut-btn.active-sync {
+      background: rgba(21,128,61,0.55); border-color: #4ade80; color: #dcfce7;
+    }
 
     .fx-bar {
       background: #0c4a6e; color: #fff; padding: 7px 14px;
@@ -241,7 +249,7 @@
   <div class="brand-area">
     <button class="hamburger-btn" onclick="openSetupModal()" title="القائمة والخيارات">&#9776;</button>
     <div class="logo-svg-wrap" id="brandLogoContainer" aria-label="شعار تاجر برو">
-      <img id="brandLogoImg" src="image_generation_content/7635061443424401737" alt="شعار تاجر برو" />
+      <img id="brandLogoImg" src="image_generation_content/16090100701498929294" alt="شعار تاجر برو" />
     </div>
     <div>
       <div class="brand-title" id="uiBrandTitle">تاجر برو</div>
@@ -250,6 +258,8 @@
   </div>
 
   <div class="header-meta">
+    <button type="button" class="sync-shortcut-btn active-sync" id="autoSyncShortcutBtn" onclick="toggleAutoSyncShortcut()" title="تبديل المزامنة التلقائية (Alt+Shift+A)">🔄 مزامنة تلقائية: نشطة</button>
+    <button type="button" class="sync-shortcut-btn" id="manualSyncShortcutBtn" onclick="triggerManualSyncNow()" title="مزامنة يدوية فورية (Alt+S)">⚡ مزامنة يدوية</button>
     <span class="pill pill-online" id="networkModeBadge">متصل — تشفير AES-GCM</span>
     <span class="pill" id="clockBadge">--:--:--</span>
     <button type="button" class="btn btn-gold" style="padding:5px 10px; font-size:11.5px;" onclick="requestOwnerMode()">🔑 وضع صاحب المتجر</button>
@@ -261,6 +271,7 @@
 <div class="fx-bar">
   <div class="fx-list" id="fxShortcutBar"></div>
   <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+    <span id="lastSyncTimeBadge" style="color:#bae6fd; font-size:11px; font-weight:700;">آخر مزامنة: الآن</span>
     <label style="color:#fef08a; display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:11.5px;">
       <input type="checkbox" id="soundAlertsCheck" checked onchange="toggleSoundAlerts()" /> تنبيه صوتي
     </label>
@@ -638,11 +649,19 @@
     </div>
 
     <div class="card">
-      <h3>💱 أسعار العملات (مبيع وشراء) وتحديثها وتثبيتها</h3>
+      <h3>💱 أسعار العملات (تحديث تلقائي مستمر + تثبيت يدوي للحسابات)</h3>
+
+      <div class="auto-row" style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; margin:0; font-size:12.5px;">
+          <input type="checkbox" id="forcePinnedCalcCheck" onchange="toggleForcePinnedCalc()" />
+          <strong>اعتماد السعر المثبّت يدوياً في جميع الحسابات مع بقاء التحديث التلقائي بالخلفية</strong>
+        </label>
+        <span id="pinnedEnforcementBadge" style="font-size:11.5px; font-weight:800; color:#0369a1;"></span>
+      </div>
 
       <div class="form-row">
         <div class="form-group">
-          <label>تثبيت سعر عملة (دون تحديث تلقائي مع السوق)</label>
+          <label>تثبيت سعر عملة يدوياً (للحسابات)</label>
           <select id="pinCurrCode" onchange="syncPinInputs()"></select>
         </div>
         <div class="form-group">
@@ -657,22 +676,23 @@
           <label>المقابل بالدولار (1 وحدة = ? USD)</label>
           <input type="number" id="pinCurrToUsd" step="0.01" />
         </div>
-        <div class="form-group" style="justify-content:flex-end;">
-          <button class="btn btn-gold" onclick="pinCurrencyRate()">📌 تثبيت المبيع والشراء</button>
+        <div class="form-group" style="justify-content:flex-end; flex-direction:row; gap:6px; align-items:flex-end;">
+          <button class="btn btn-gold" onclick="pinCurrencyRate()">📌 تثبيت يدوياً</button>
+          <button class="btn btn-outline" onclick="unpinCurrencyRate()">🔓 فك التثبيت</button>
         </div>
       </div>
 
       <div class="form-row">
         <div class="form-group">
-          <label>تحديث سعر السوق للعملة المختارة</label>
+          <label>تحديث السعر التلقائي / السوق للعملة المختارة</label>
           <select id="marketCurrCode" onchange="syncMarketInput()"></select>
         </div>
         <div class="form-group">
-          <label>سعر الشراء بالسوق (SYP)</label>
+          <label>سعر الشراء التلقائي (SYP)</label>
           <input type="number" id="marketBuySyp" step="1" />
         </div>
         <div class="form-group">
-          <label>سعر المبيع بالسوق (SYP)</label>
+          <label>سعر المبيع التلقائي (SYP)</label>
           <input type="number" id="marketSellSyp" step="1" />
         </div>
         <div class="form-group">
@@ -680,7 +700,7 @@
           <input type="number" id="marketCurrToUsd" step="0.01" />
         </div>
         <div class="form-group" style="justify-content:flex-end;">
-          <button class="btn btn-sky" onclick="updateMarketRate()">🔄 تحديث المبيع والشراء</button>
+          <button class="btn btn-sky" onclick="updateMarketRate()">🔄 تحديث السعر التلقائي</button>
         </div>
       </div>
 
@@ -692,7 +712,7 @@
       <div class="table-wrap" style="margin-top:10px;">
         <table>
           <thead>
-            <tr><th>العملة</th><th>الرمز</th><th>سعر الشراء (SYP)</th><th>سعر المبيع (SYP)</th><th>مقابل USD</th><th>الحالة</th></tr>
+            <tr><th>العملة</th><th>الرمز</th><th>السعر المعتمد (شراء / مبيع)</th><th>السعر التلقائي المرجعي</th><th>مقابل USD</th><th>الحالة</th></tr>
           </thead>
           <tbody id="currenciesTableBody"></tbody>
         </table>
@@ -852,10 +872,10 @@
       <div class="card">
         <h3>📘 دليل الاستخدام وتشغيل التطبيق على أي جهاز أو بصيغة APK</h3>
         <ul class="guide-list">
-          <li><strong>العمل بنفس الرابط على أي جهاز (PWA):</strong> افتح رابط التطبيق على أي هاتف أو جهاز لوحي أو حاسوب ثم اختر من قائمة المتصفح «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق» ليعمل كاختصار/تطبيق مستقل مع دعم التخزين المحلي.</li>
-          <li><strong>التشغيل كملف تثبيت APK على أندرويد:</strong> إذا أردت ملف <code>.apk</code> لتثبيته مباشرة على أجهزة أندرويد التي تدعم تثبيت الحزم، يمكنك تغليف هذا الملف ضمن مشروع <strong>Capacitor</strong> أو <strong>PWABuilder</strong> وتصدير حزمة <code>APK</code> موقّعة بنفس الرابط أو بوضع محلي.</li>
+          <li><strong>العمل بنفس الرابط على أي جهاز (PWA):</strong> افتح رابط التطبيق على أي هاتف أو جهاز لوحي أو حاسوب ثم اختر من قائمة المتصفح «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق» ليعمل كاختصار/تطبيق مستقل بالأيقونة المخصصة مع دعم التخزين المحلي.</li>
+          <li><strong>التشغيل كملف تثبيت APK على أندرويد:</strong> لتغليف البرنامج كملف <code>.apk</code> قابل للتثبيت المباشر على أندرويد، يمكن استخدام <strong>Capacitor</strong> أو <strong>PWABuilder</strong> مع هذا الملف وأيقونة التطبيق المرفقة.</li>
+          <li><strong>اختصارات المزامنة:</strong> زر المزامنة التلقائية (<code>Alt + Shift + A</code>) والمزامنة اليدوية الفورية (<code>Alt + S</code>) موجودان في الشريط العلوي وفي القائمة السريعة.</li>
           <li><strong>البيع المؤجل والديون للعاملين:</strong> يظل تبويب «2. المؤجل والديون» متاحاً للعاملين مع دعم الدفعات الجزئية وكشف الحساب المجمع، بينما تُحجب بيانات المالك وإيميل النسخ الاحتياطي والنسخ المشفّرة وصافي الربح عن العامل.</li>
-          <li><strong>تصدير الإكسل والواتساب:</strong> يُنشأ ملف <code>.xlsx</code> قابل للتحرير في مجلد الملفات ويُفتح واتساب تلقائياً (أو نافذة المشاركة إن دعمها الجهاز).</li>
         </ul>
       </div>
 
@@ -864,7 +884,7 @@
         <div class="form-row">
           <div class="form-group">
             <label>عنوان الميزة المعدّلة</label>
-            <input type="text" id="guideFeatureTitleInput" placeholder="مثال: الدفعات الجزئية وصافي الربح وتعديل سلة البيع" />
+            <input type="text" id="guideFeatureTitleInput" placeholder="مثال: دمج اختصارات المزامنة مع تثبيت السعر اليدوي" />
           </div>
           <div class="form-group">
             <label>شرح التعديل وكيفية استخدامه</label>
@@ -896,6 +916,11 @@
       <span>&#9776; القائمة السريعة</span>
       <button class="btn btn-outline" style="padding:2px 8px;" onclick="closeSetupModal()">✕</button>
     </h3>
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+      <button type="button" class="btn btn-sky" style="flex:1;" onclick="toggleAutoSyncShortcut()">🔄 تبديل المزامنة التلقائية</button>
+      <button type="button" class="btn btn-dark-sky" style="flex:1;" onclick="closeSetupModal(); triggerManualSyncNow();">⚡ مزامنة يدوية الآن</button>
+    </div>
 
     <button type="button" class="btn btn-gold menu-action-tile" onclick="closeSetupModal(); exportDailyWhatsappExcel();">
       <span>📊 إنشاء إكسل اليومي وتلقائياً فتح واتساب</span>
@@ -1013,7 +1038,7 @@
       <input type="password" id="ownerPassPromptInput" placeholder="الافتراضية: 1234" onkeydown="if(event.key==='Enter') confirmOwnerPassModal()" />
     </div>
     <div style="display:flex; justify-content:flex-end; gap:8px;">
-      <button class="btn btn-outline" onclick="closeOwnerPassModal()">إلغاء</button>
+      <button class="btn btn-outline" onclick="closeOwnerPassModal()">إغلاق</button>
       <button class="btn btn-gold" onclick="confirmOwnerPassModal()">تأكيد</button>
     </div>
   </div>
@@ -1032,7 +1057,7 @@
 </div>
 
 <script>
-  const UPLOADED_LOGO_SRC = 'image_generation_content/7635061443424401737';
+  const UPLOADED_LOGO_SRC = 'image_generation_content/16090100701498929294';
 
   function getSyrianGreenFlagHtml() {
     return `<span class="sy-green-flag-badge" title="العلم الأخضر الجديد">
@@ -1126,7 +1151,7 @@
   (function registerOfflineSupport() {
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       const swCode = `
-        const CACHE_NAME = 'tajer-pro-owner-worker-v20';
+        const CACHE_NAME = 'tajer-pro-owner-worker-v22';
         self.addEventListener('install', e => {
           e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./']).catch(() => {})));
           self.skipWaiting();
@@ -1215,7 +1240,7 @@
     const cipherB64 = btoa(String.fromCharCode(...new Uint8Array(cipherBuf)));
     const ivB64 = btoa(String.fromCharCode(...ivBytes));
     const mac = await sha256Hex(saltHex + ':' + ivB64 + ':' + cipherB64);
-    return { v: 20, alg: 'AES-GCM', saltHex, ivB64, cipherB64, mac };
+    return { v: 22, alg: 'AES-GCM', saltHex, ivB64, cipherB64, mac };
   }
 
   async function decryptPayload(envelope, secretPhrase) {
@@ -1248,6 +1273,9 @@
     mode: 'worker',
     language: 'ar',
     soundAlertsEnabled: true,
+    usePinnedRateForCalc: true,
+    autoSyncEnabled: true,
+    lastSyncLabel: 'الآن',
     ownerPassHash: DEFAULT_OWNER_HASH,
     failedLoginCount: 0,
     loginLockUntil: 0,
@@ -1271,14 +1299,14 @@
       autoBackupOnError: 'yes'
     },
     rates: {
-      USD: { toUsd: 1, buySyp: 14900, sellSyp: 15000, toSyp: 15000, pinned: false },
-      SYP: { toUsd: +(1 / 15000).toFixed(2), buySyp: 1, sellSyp: 1, toSyp: 1, pinned: false },
-      EUR: { toUsd: 1.08, buySyp: 16050, sellSyp: 16200, toSyp: 16200, pinned: false },
-      AED: { toUsd: 0.27, buySyp: 4050, sellSyp: 4083, toSyp: 4083, pinned: false },
-      QAR: { toUsd: 0.27, buySyp: 4090, sellSyp: 4120, toSyp: 4120, pinned: false },
-      IQD: { toUsd: 0.01, buySyp: 11, sellSyp: 11, toSyp: 11, pinned: false },
-      SAR: { toUsd: 0.27, buySyp: 3970, sellSyp: 4000, toSyp: 4000, pinned: false },
-      TRY: { toUsd: 0.03, buySyp: 430, sellSyp: 435, toSyp: 435, pinned: false }
+      USD: { toUsd: 1, buySyp: 14900, sellSyp: 15000, autoBuySyp: 14900, autoSellSyp: 15000, toSyp: 15000, pinned: false },
+      SYP: { toUsd: +(1 / 15000).toFixed(2), buySyp: 1, sellSyp: 1, autoBuySyp: 1, autoSellSyp: 1, toSyp: 1, pinned: false },
+      EUR: { toUsd: 1.08, buySyp: 16050, sellSyp: 16200, autoBuySyp: 16050, autoSellSyp: 16200, toSyp: 16200, pinned: false },
+      AED: { toUsd: 0.27, buySyp: 4050, sellSyp: 4083, autoBuySyp: 4050, autoSellSyp: 4083, toSyp: 4083, pinned: false },
+      QAR: { toUsd: 0.27, buySyp: 4090, sellSyp: 4120, autoBuySyp: 4090, autoSellSyp: 4120, toSyp: 4120, pinned: false },
+      IQD: { toUsd: 0.01, buySyp: 11, sellSyp: 11, autoBuySyp: 11, autoSellSyp: 11, toSyp: 11, pinned: false },
+      SAR: { toUsd: 0.27, buySyp: 3970, sellSyp: 4000, autoBuySyp: 3970, autoSellSyp: 4000, toSyp: 4000, pinned: false },
+      TRY: { toUsd: 0.03, buySyp: 430, sellSyp: 435, autoBuySyp: 430, autoSellSyp: 435, toSyp: 435, pinned: false }
     },
     shortcutCurrencies: ['EUR', 'AED'],
     products: [
@@ -1296,8 +1324,8 @@
     guideChangelog: [
       {
         date: '2026-12-16',
-        feature: 'الدفعات الجزئية وصافي الربح وتعديل الفاتورة ودعم PWA/APK',
-        details: 'إضافة الدفعات الجزئية وكشف الحساب المجمع للمؤجل، تعديل كميات الفاتورة مباشرة، التنبيه الصوتي ونفاد المخزون، صافي الربح للمالك فقط، ودعم التشغيل كاختصار/PWA أو APK.'
+        feature: 'دمج اختصارات المزامنة التلقائية واليدوية مع تثبيت سعر العملة',
+        details: 'إضافة أزرار واختصارات المزامنة التلقائية واليدوية في الشريط العلوي، واستمرار التحديث التلقائي للأسعار المرجعية مع اعتماد السعر المثبّت يدوياً في كافة الحسابات.'
       }
     ],
     pendingAction: null
@@ -1309,6 +1337,7 @@
   let lastSavedNewProduct = null;
   let lastCalcFormatted = '1,500,000 ل.س';
   let lastActivityTs = Date.now();
+  let autoSyncTimerId = null;
 
   function roundTwo(val) {
     return +Number(val || 0).toFixed(2);
@@ -1391,7 +1420,7 @@
     };
     try {
       const encrypted = await encryptPayload(snapshot, getMerchantSecret());
-      localStorage.setItem('tajer_pro_owner_worker_enc_v20', JSON.stringify(encrypted));
+      localStorage.setItem('tajer_pro_owner_worker_enc_v22', JSON.stringify(encrypted));
       localStorage.setItem((appState.setup.mobileFile || 'tajer-pro-mobile-data.json') + '.enc', JSON.stringify(encrypted));
     } catch (e) {
       localStorage.setItem('tajer_pro_owner_worker_fallback', JSON.stringify(appState));
@@ -1401,22 +1430,27 @@
 
   async function loadEncryptedStateOnBoot() {
     const keys = [
+      'tajer_pro_owner_worker_enc_v22',
+      'tajer_pro_owner_worker_enc_v21',
       'tajer_pro_owner_worker_enc_v20',
-      'tajer_pro_owner_worker_enc_v19',
-      'tajer_pro_owner_worker_enc_v18',
-      'tajer_pro_owner_worker_enc_v17'
+      'tajer_pro_owner_worker_enc_v19'
     ];
     for (const k of keys) {
       const rawEnc = localStorage.getItem(k);
       if (!rawEnc) continue;
       try {
         const env = JSON.parse(rawEnc);
-        const secret = k === 'tajer_pro_owner_worker_enc_v20'
+        const secret = ['tajer_pro_owner_worker_enc_v22', 'tajer_pro_owner_worker_enc_v21', 'tajer_pro_owner_worker_enc_v20'].includes(k)
           ? getMerchantSecret()
           : 'TAJER-PRO-OWNER-WORKER-SHIELD';
         const decoded = await decryptPayload(env, secret);
         if (decoded && decoded.data) {
           appState = { ...INITIAL_STATE, ...decoded.data };
+          Object.keys(appState.rates || {}).forEach(c => {
+            const r = appState.rates[c];
+            if (r.autoBuySyp === undefined) r.autoBuySyp = r.buySyp ?? r.toSyp ?? 14900;
+            if (r.autoSellSyp === undefined) r.autoSellSyp = r.sellSyp ?? r.toSyp ?? 15000;
+          });
           return;
         }
       } catch (err) {}
@@ -1426,6 +1460,9 @@
   function updateNetworkStatusUI() {
     const badge = document.getElementById('networkModeBadge');
     const qInfo = document.getElementById('pendingSyncQueueInfo');
+    const autoBtn = document.getElementById('autoSyncShortcutBtn');
+    const lastSyncEl = document.getElementById('lastSyncTimeBadge');
+
     if (navigator.onLine) {
       badge.className = 'pill pill-online';
       badge.textContent = 'متصل — تشفير AES-GCM';
@@ -1436,7 +1473,62 @@
     if (qInfo) {
       qInfo.textContent = `سجل الحركات المحلية المحفوظة: ${appState.localActivityCount || 0} حركة`;
     }
+    if (autoBtn) {
+      if (appState.autoSyncEnabled) {
+        autoBtn.classList.add('active-sync');
+        autoBtn.textContent = '🔄 مزامنة تلقائية: نشطة';
+      } else {
+        autoBtn.classList.remove('active-sync');
+        autoBtn.textContent = '⏸️ مزامنة تلقائية: متوقفة';
+      }
+    }
+    if (lastSyncEl) {
+      lastSyncEl.textContent = `آخر مزامنة: ${appState.lastSyncLabel || 'الآن'}`;
+    }
   }
+
+  function startAutoSyncLoop() {
+    if (autoSyncTimerId) clearInterval(autoSyncTimerId);
+    autoSyncTimerId = setInterval(() => {
+      if (!appState.autoSyncEnabled) return;
+      runBackgroundSyncCycle(true);
+    }, 60000);
+  }
+
+  function toggleAutoSyncShortcut() {
+    appState.autoSyncEnabled = !appState.autoSyncEnabled;
+    playToneBeep('success');
+    persistAll(appState.autoSyncEnabled ? 'تفعيل المزامنة التلقائية' : 'إيقاف المزامنة التلقائية');
+    updateNetworkStatusUI();
+  }
+
+  async function runBackgroundSyncCycle(isSilent = false) {
+    appState.lastSyncLabel = new Date().toLocaleTimeString('ar-SY');
+    await persistAll(isSilent ? 'مزامنة تلقائية دورية' : 'مزامنة يدوية فورية');
+    renderCurrencies();
+    updateNetworkStatusUI();
+  }
+
+  async function triggerManualSyncNow() {
+    const btn = document.getElementById('manualSyncShortcutBtn');
+    if (btn) btn.textContent = '⏳ جاري المزامنة...';
+    await runBackgroundSyncCycle(false);
+    playToneBeep('success');
+    if (btn) btn.textContent = '✅ تمت المزامنة';
+    setTimeout(() => {
+      if (btn) btn.textContent = '⚡ مزامنة يدوية';
+    }, 1800);
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.altKey && !e.shiftKey && (e.key === 's' || e.key === 'S' || e.key === 'س')) {
+      e.preventDefault();
+      triggerManualSyncNow();
+    } else if (e.altKey && e.shiftKey && (e.key === 'a' || e.key === 'A' || e.key === 'ش')) {
+      e.preventDefault();
+      toggleAutoSyncShortcut();
+    }
+  });
 
   function lockScreenQuick() {
     document.getElementById('quickUnlockPassInput').value = '';
@@ -1848,9 +1940,9 @@
 
   async function restoreFromLocalSnapshot() {
     const candidates = [
-      { key: 'tajer_pro_owner_worker_enc_v20', secret: getMerchantSecret() },
-      { key: 'tajer_pro_owner_worker_enc_v19', secret: 'TAJER-PRO-OWNER-WORKER-SHIELD' },
-      { key: 'tajer_pro_owner_worker_enc_v18', secret: 'TAJER-PRO-OWNER-WORKER-SHIELD' }
+      { key: 'tajer_pro_owner_worker_enc_v22', secret: getMerchantSecret() },
+      { key: 'tajer_pro_owner_worker_enc_v21', secret: getMerchantSecret() },
+      { key: 'tajer_pro_owner_worker_enc_v20', secret: getMerchantSecret() }
     ];
     for (const c of candidates) {
       const rawEnc = localStorage.getItem(c.key);
@@ -2145,26 +2237,40 @@
     renderCart();
   }
 
+  function getEffectiveSypRate(code, side = 'sell') {
+    const r = appState.rates[code] || { toUsd: 1, buySyp: 14900, sellSyp: 15000, autoBuySyp: 14900, autoSellSyp: 15000, toSyp: 15000, pinned: false };
+    if (code === 'SYP') return 1;
+    if (r.pinned && appState.usePinnedRateForCalc) {
+      return side === 'buy'
+        ? (r.buySyp || r.sellSyp || r.toSyp || 14900)
+        : (r.sellSyp || r.buySyp || r.toSyp || 15000);
+    }
+    return side === 'buy'
+      ? (r.autoBuySyp || r.buySyp || r.sellSyp || 14900)
+      : (r.autoSellSyp || r.sellSyp || r.buySyp || 15000);
+  }
+
   function convertAmount(amount, fromCode, toCode, side = 'sell') {
     const val = Number(amount || 0);
     if (!val || fromCode === toCode) return roundTwo(val);
-    const fromRate = appState.rates[fromCode] || { toUsd: 1, buySyp: 14900, sellSyp: 15000, toSyp: 15000 };
-    const toRate = appState.rates[toCode] || { toUsd: 1, buySyp: 14900, sellSyp: 15000, toSyp: 15000 };
-    const usdRateObj = appState.rates.USD || { buySyp: 14900, sellSyp: 15000, toSyp: 15000 };
-    const usdSyp = side === 'buy'
-      ? (usdRateObj.buySyp || usdRateObj.sellSyp || usdRateObj.toSyp || 14900)
-      : (usdRateObj.sellSyp || usdRateObj.buySyp || usdRateObj.toSyp || 15000);
 
-    const fromSyp = fromCode === 'SYP'
-      ? 1
-      : (side === 'buy' ? (fromRate.buySyp || fromRate.sellSyp || usdSyp) : (fromRate.sellSyp || fromRate.buySyp || usdSyp));
-    const toSyp = toCode === 'SYP'
-      ? 1
-      : (side === 'buy' ? (toRate.buySyp || toRate.sellSyp || usdSyp) : (toRate.sellSyp || toRate.buySyp || usdSyp));
+    const fromSyp = getEffectiveSypRate(fromCode, side);
+    const toSyp = getEffectiveSypRate(toCode, side);
 
     const inSyp = val * fromSyp;
     const outVal = inSyp / toSyp;
     return toCode === 'SYP' ? Math.round(outVal) : roundTwo(outVal);
+  }
+
+  function toggleForcePinnedCalc() {
+    const chk = document.getElementById('forcePinnedCalcCheck');
+    appState.usePinnedRateForCalc = Boolean(chk && chk.checked);
+    logOwnerEvent(
+      appState.usePinnedRateForCalc ? 'تفعيل اعتماد السعر المثبّت في الحسابات' : 'اعتماد السعر التلقائي في الحسابات',
+      'تبديل وضع احتساب أسعار العملات'
+    );
+    persistAll('تحديث إعداد اعتماد السعر المثبّت في الحسابات');
+    renderAll();
   }
 
   function calculateCurrencyConversion() {
@@ -2174,8 +2280,11 @@
     const side = document.getElementById('calcPriceSide').value || 'sell';
     const res = convertAmount(amt, fromC, toC, side);
     lastCalcFormatted = formatMoney(res, toC);
+    const pinnedTag = (appState.usePinnedRateForCalc && (appState.rates[fromC]?.pinned || appState.rates[toC]?.pinned))
+      ? ' [معتمد على السعر المثبّت]'
+      : ' [معتمد على السعر التلقائي]';
     document.getElementById('calcOutputResult').textContent =
-      `النتيجة (${side === 'buy' ? 'سعر الشراء' : 'سعر المبيع'}): ${formatMoney(amt, fromC)} = ${lastCalcFormatted}`;
+      `النتيجة (${side === 'buy' ? 'سعر الشراء' : 'سعر المبيع'})${pinnedTag}: ${formatMoney(amt, fromC)} = ${lastCalcFormatted}`;
   }
 
   function swapCalcCurrencies() {
@@ -2701,47 +2810,85 @@
 
   function syncMarketInput() {
     const code = document.getElementById('marketCurrCode').value || 'USD';
-    const r = appState.rates[code] || { toUsd: 1, buySyp: 14900, sellSyp: 15000 };
-    document.getElementById('marketBuySyp').value = Math.round(Number(r.buySyp ?? r.toSyp ?? 14900));
-    document.getElementById('marketSellSyp').value = Math.round(Number(r.sellSyp ?? r.toSyp ?? 15000));
+    const r = appState.rates[code] || { toUsd: 1, autoBuySyp: 14900, autoSellSyp: 15000, buySyp: 14900, sellSyp: 15000 };
+    document.getElementById('marketBuySyp').value = Math.round(Number(r.autoBuySyp ?? r.buySyp ?? 14900));
+    document.getElementById('marketSellSyp').value = Math.round(Number(r.autoSellSyp ?? r.sellSyp ?? 15000));
     document.getElementById('marketCurrToUsd').value = roundTwo(r.toUsd || 1);
   }
 
   function pinCurrencyRate() {
+    if (appState.mode !== 'owner') {
+      return requestOwnerMode(() => pinCurrencyRate());
+    }
     const code = document.getElementById('pinCurrCode').value;
     const buySyp = parseFloat(document.getElementById('pinBuySyp').value);
     const sellSyp = parseFloat(document.getElementById('pinSellSyp').value);
     const toUsd = parseFloat(document.getElementById('pinCurrToUsd').value);
     if (!buySyp && !sellSyp) return alert('أدخل سعر الشراء وسعر المبيع المثبّت.');
 
+    const prev = appState.rates[code] || { autoBuySyp: 14900, autoSellSyp: 15000 };
     const finalBuy = Math.round(buySyp || sellSyp);
     const finalSell = Math.round(sellSyp || buySyp);
     const usdSell = (appState.rates.USD && appState.rates.USD.sellSyp) || 15000;
     const finalToUsd = code === 'USD' ? 1 : roundTwo(toUsd || (finalSell / usdSell));
 
-    appState.rates[code] = { toUsd: finalToUsd, buySyp: finalBuy, sellSyp: finalSell, toSyp: finalSell, pinned: true };
+    appState.rates[code] = {
+      toUsd: finalToUsd,
+      buySyp: finalBuy,
+      sellSyp: finalSell,
+      autoBuySyp: prev.autoBuySyp ?? finalBuy,
+      autoSellSyp: prev.autoSellSyp ?? finalSell,
+      toSyp: finalSell,
+      pinned: true
+    };
     if (code === 'USD' && appState.rates.SYP) {
       appState.rates.SYP.toUsd = roundTwo(1 / finalSell);
     }
-    logOwnerEvent('تثبيت سعر عملة', `${code}: شراء ${finalBuy} / مبيع ${finalSell}`);
+    logOwnerEvent('تثبيت سعر عملة يدوياً', `${code}: شراء ${finalBuy} / مبيع ${finalSell}`);
     persistAll(`تثبيت سعر ${code}: شراء ${finalBuy} / مبيع ${finalSell}`);
-    renderCurrencies();
+    renderAll();
+  }
+
+  function unpinCurrencyRate() {
+    if (appState.mode !== 'owner') {
+      return requestOwnerMode(() => unpinCurrencyRate());
+    }
+    const code = document.getElementById('pinCurrCode').value;
+    const r = appState.rates[code];
+    if (!r) return;
+    r.pinned = false;
+    r.buySyp = r.autoBuySyp ?? r.buySyp;
+    r.sellSyp = r.autoSellSyp ?? r.sellSyp;
+    r.toSyp = r.sellSyp;
+    logOwnerEvent('فك تثبيت سعر عملة', `العملة ${code} عادت للسعر التلقائي`);
+    persistAll(`فك تثبيت سعر ${code}`);
+    renderAll();
   }
 
   function updateMarketRate() {
     const code = document.getElementById('marketCurrCode').value;
-    const buySyp = Math.round(parseFloat(document.getElementById('marketBuySyp').value) || 14900);
-    const sellSyp = Math.round(parseFloat(document.getElementById('marketSellSyp').value) || 15000);
+    const currentRate = appState.rates[code] || { toUsd: 1, buySyp: 14900, sellSyp: 15000, autoBuySyp: 14900, autoSellSyp: 15000, pinned: false };
+    const autoBuy = Math.round(parseFloat(document.getElementById('marketBuySyp').value) || 14900);
+    const autoSell = Math.round(parseFloat(document.getElementById('marketSellSyp').value) || 15000);
     const toUsd = parseFloat(document.getElementById('marketCurrToUsd').value) || 1;
-    const usdSell = (appState.rates.USD && appState.rates.USD.sellSyp) || 15000;
-    const finalToUsd = code === 'USD' ? 1 : roundTwo(toUsd || (sellSyp / usdSell));
+    const usdSell = getEffectiveSypRate('USD', 'sell') || 15000;
+    const finalToUsd = code === 'USD' ? 1 : roundTwo(toUsd || (autoSell / usdSell));
 
-    appState.rates[code] = { toUsd: finalToUsd, buySyp, sellSyp, toSyp: sellSyp, pinned: false };
-    if (code === 'USD' && appState.rates.SYP) {
-      appState.rates.SYP.toUsd = roundTwo(1 / sellSyp);
+    currentRate.autoBuySyp = autoBuy;
+    currentRate.autoSellSyp = autoSell;
+
+    if (!currentRate.pinned) {
+      currentRate.buySyp = autoBuy;
+      currentRate.sellSyp = autoSell;
+      currentRate.toSyp = autoSell;
+      currentRate.toUsd = finalToUsd;
+      if (code === 'USD' && appState.rates.SYP) {
+        appState.rates.SYP.toUsd = roundTwo(1 / autoSell);
+      }
     }
-    persistAll('تحديث سعر السوق (مبيع وشراء) للعملة ' + code);
-    renderCurrencies();
+    appState.rates[code] = currentRate;
+    persistAll('تحديث السعر التلقائي للعملة ' + code);
+    renderAll();
   }
 
   function toggleShortcutCurrency(code) {
@@ -2757,6 +2904,20 @@
   }
 
   function renderCurrencies() {
+    const forceChk = document.getElementById('forcePinnedCalcCheck');
+    if (forceChk) forceChk.checked = Boolean(appState.usePinnedRateForCalc);
+
+    const pinnedCodes = Object.entries(appState.rates || {})
+      .filter(([, r]) => r && r.pinned)
+      .map(([c]) => c);
+
+    const badgeEl = document.getElementById('pinnedEnforcementBadge');
+    if (badgeEl) {
+      badgeEl.textContent = appState.usePinnedRateForCalc
+        ? (pinnedCodes.length ? `مفعّل — الحسابات تعتمد السعر المثبّت لـ: ${pinnedCodes.join('، ')}` : 'مفعّل — ثبّت عملة لاعتماد سعرها')
+        : 'متوقف — الحسابات تعتمد السعر التلقائي';
+    }
+
     document.getElementById('currencyShortcutsSelector').innerHTML = CURRENCIES_META
       .filter(c => c.code !== 'USD' && c.code !== 'SYP')
       .map(c => {
@@ -2767,8 +2928,8 @@
       }).join('');
 
     const usdR = appState.rates.USD || { buySyp: 14900, sellSyp: 15000, pinned: false };
-    const usdBuy = Math.round(Number(usdR.buySyp ?? usdR.toSyp ?? 14900));
-    const usdSell = Math.round(Number(usdR.sellSyp ?? usdR.toSyp ?? 15000));
+    const usdBuy = Math.round(getEffectiveSypRate('USD', 'buy'));
+    const usdSell = Math.round(getEffectiveSypRate('USD', 'sell'));
     const sypBuy = roundTwo(1 / usdBuy);
     const sypSell = roundTwo(1 / usdSell);
 
@@ -2781,21 +2942,27 @@
       .filter(code => code !== 'USD' && code !== 'SYP')
       .map(code => {
         const r = appState.rates[code] || { buySyp: 0, sellSyp: 0, pinned: false };
-        return `<span class="fx-chip">${r.pinned ? '📌 ' : ''}${code}: شراء ${Math.round(Number(r.buySyp || 0)).toLocaleString()} | مبيع ${Math.round(Number(r.sellSyp || 0)).toLocaleString()}</span>`;
+        const effB = Math.round(getEffectiveSypRate(code, 'buy'));
+        const effS = Math.round(getEffectiveSypRate(code, 'sell'));
+        return `<span class="fx-chip">${r.pinned ? '📌 ' : ''}${code}: شراء ${effB.toLocaleString()} | مبيع ${effS.toLocaleString()}</span>`;
       }).join('');
 
     document.getElementById('fxShortcutBar').innerHTML = fixedHtml + extraChips;
 
     document.getElementById('currenciesTableBody').innerHTML = CURRENCIES_META.map(c => {
-      const r = appState.rates[c.code] || { toUsd: 1, buySyp: 14900, sellSyp: 15000, pinned: false };
+      const r = appState.rates[c.code] || { toUsd: 1, buySyp: 14900, sellSyp: 15000, autoBuySyp: 14900, autoSellSyp: 15000, pinned: false };
+      const effB = Math.round(getEffectiveSypRate(c.code, 'buy'));
+      const effS = Math.round(getEffectiveSypRate(c.code, 'sell'));
+      const autoB = Math.round(Number(r.autoBuySyp ?? effB));
+      const autoS = Math.round(Number(r.autoSellSyp ?? effS));
       const flagPrefix = c.code === 'SYP' ? getSyrianGreenFlagHtml() + ' ' : '';
       return `<tr>
         <td>${flagPrefix}<strong>${c.name}</strong></td>
         <td>${c.code}</td>
-        <td class="usd">${Math.round(Number(r.buySyp ?? r.toSyp ?? 0)).toLocaleString()} ل.س</td>
-        <td class="syp">${Math.round(Number(r.sellSyp ?? r.toSyp ?? 0)).toLocaleString()} ل.س</td>
+        <td class="usd">${effB.toLocaleString()} / ${effS.toLocaleString()} ل.س</td>
+        <td class="syp">${autoB.toLocaleString()} / ${autoS.toLocaleString()} ل.س</td>
         <td>${roundTwo(r.toUsd || 0).toFixed(2)} $</td>
-        <td>${r.pinned ? '📌 مثبّت' : 'سوق'}</td>
+        <td>${r.pinned ? '📌 مثبّت للحسابات' : '🔄 تلقائي'}</td>
       </tr>`;
     }).join('');
 
@@ -3236,6 +3403,7 @@
     applyLanguage(appState.language || 'ar');
     populateCurrencySelects();
     renderAll();
+    startAutoSyncLoop();
   })();
 </script>
 </body>
