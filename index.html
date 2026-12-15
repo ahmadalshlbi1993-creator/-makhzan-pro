@@ -4,10 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0284c7" />
-  <title>تاجر برو | نظام المبيعات والمخزون والديون</title>
+  <title>تاجر برو | نظام التاجر للمبيعات والمخزون والديون</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --sky-dark: #0369a1;
@@ -105,18 +104,15 @@
     #expenses .card { --tab-accent: #b45309; }
     #currencies .card { --tab-accent: #eab308; }
     #recovery .card { --tab-accent: #0284c7; }
-    #vaultBilling .card { --tab-accent: #ca8a04; }
     #guide .card { --tab-accent: #0369a1; }
 
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 14px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
     .form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
     .form-group { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 4px; }
     label { font-size: 11.5px; font-weight: 700; color: var(--sky-dark); }
     input, select, textarea {
       padding: 8px 10px; border: 1px solid #7dd3fc; border-radius: 8px; font-size: 13px; background: #fff;
     }
-    textarea { min-height: 70px; resize: vertical; }
 
     .btn {
       padding: 8px 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 12.5px;
@@ -180,12 +176,6 @@
       padding: 9px 11px; border-radius: 8px; font-size: 12px; margin-top: 8px; font-weight: 600;
     }
     .auto-row { background: #f0f9ff; padding: 8px; border-radius: 8px; border: 1px dashed #0284c7; margin-bottom: 8px; }
-    .tier-box {
-      border: 1px solid #7dd3fc; background: #f0f9ff; border-radius: 10px; padding: 10px;
-    }
-    .tier-box.active-tier {
-      border: 2px solid #d97706; background: #fefce8;
-    }
     .guide-list { margin: 0; padding-right: 18px; line-height: 1.75; font-size: 13px; }
   </style>
 </head>
@@ -199,14 +189,13 @@
     </div>
     <div>
       <div class="brand-title" id="uiBrandTitle">تاجر برو</div>
-      <div class="brand-sub" id="activeModeLabel">واجهة التاجر — البيع والمخزون والديون</div>
+      <div class="brand-sub" id="activeModeLabel">نسخة التاجر — البيع والمخزون والديون</div>
     </div>
   </div>
 
   <div class="header-meta">
     <span class="pill pill-online" id="networkModeBadge">متصل — تشفير AES-GCM</span>
     <span class="pill" id="clockBadge">--:--:--</span>
-    <span class="pill" id="vaultStatusBadge">الخزنة: جاهزة</span>
   </div>
 </header>
 
@@ -224,7 +213,6 @@
   <button data-tab="expenses" onclick="showTab('expenses', this)">💸 4. النفقات</button>
   <button data-tab="currencies" onclick="showTab('currencies', this)">💱 5. العملات</button>
   <button data-tab="recovery" onclick="showTab('recovery', this)">♻️ 6. الاستعادة والنسخ</button>
-  <button data-tab="vaultBilling" onclick="showTab('vaultBilling', this)">🏦 7. الخزنة والاشتراك وAPK</button>
 </nav>
 
 <div class="container">
@@ -675,7 +663,7 @@
             تم التحقق بنجاح — اختر مصدر الاستعادة:
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:8px;">
-            <button class="btn btn-sky" onclick="restoreFromCloudSnapshot()">☁️ استعادة آخر نسخة مشفّرة محفوظة</button>
+            <button class="btn btn-sky" onclick="restoreFromLocalSnapshot()">💾 استعادة آخر نسخة مشفّرة محفوظة</button>
             <label class="btn btn-gold" style="cursor:pointer;">
               📂 استعادة من ملف نسخة احتياطية (.json)
               <input type="file" accept=".json" style="display:none;" onchange="restoreBackupFile(event)" />
@@ -685,10 +673,10 @@
       </div>
 
       <div class="card">
-        <h3>📊 إرسال النسخة الكاملة المحدّثة للواتساب والنسخ الاحتياطية</h3>
+        <h3>📊 إرسال النسخة الكاملة المحدّثة للواتساب والملفات المنفصلة</h3>
         <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:9px; font-size:12px; margin-bottom:10px;">
           <div><strong>محتوى النسخة الكاملة بالتاريخ اليومي:</strong> تشمل مجموعة سعر المبيعات مع سعر الجملة لما قد بيع، والديون بالاسم والأصناف، والمبيعات بالتاريخ، والنسخة المشفّرة.</div>
-          <div id="pendingSyncQueueInfo" style="color:#0369a1; font-weight:700; margin-top:4px;">سجل المزامنة المعلّق: 0 حركة</div>
+          <div id="pendingSyncQueueInfo" style="color:#0369a1; font-weight:700; margin-top:4px;">سجل الحركات المحلية: 0 حركة</div>
         </div>
 
         <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
@@ -697,139 +685,16 @@
           <button class="btn btn-outline" onclick="exportDebtsOnlyExcel()">📒 تصدير الديون Excel</button>
           <button class="btn btn-outline" onclick="exportStockOnlyExcel()">📦 تصدير المخزون Excel</button>
           <button class="btn btn-dark-sky" onclick="sendBackupNow(false)">📤 تنزيل نسخة احتياطية مشفّرة</button>
-          <button class="btn btn-outline" onclick="syncOfflineQueueNow()">🔄 مزامنة الآن</button>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 7. الخزنة والاشتراك وAPK -->
-  <section id="vaultBilling" class="section">
-    <div class="grid-2">
-      <div class="card">
-        <h3>🏦 الربط بالخزنة عبر السحابة (RLS) وAPK وبصمة SHA-256</h3>
-        <div class="form-row">
-          <div class="form-group">
-            <label>رابط مشروع السحابة (Supabase URL - HTTPS)</label>
-            <input type="url" id="cloudProjectUrlInput" placeholder="https://xxxx.supabase.co" />
-          </div>
-          <div class="form-group">
-            <label>المفتاح العام (Supabase Anon Key)</label>
-            <input type="password" id="cloudAnonKeyInput" placeholder="eyJ..." autocomplete="off" />
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label>بريد الحساب السحابي (لصلاحيات RLS)</label>
-            <input type="email" id="cloudAuthEmailInput" placeholder="store@example.com" />
-          </div>
-          <div class="form-group">
-            <label>كلمة سر الحساب السحابي</label>
-            <input type="password" id="cloudAuthPassInput" placeholder="••••••••" autocomplete="off" />
-          </div>
-          <div class="form-group" style="justify-content:flex-end; flex-direction:row; align-items:flex-end; gap:6px;">
-            <button class="btn btn-sky" onclick="signInCloudVault()">🔐 دخول السحابة</button>
-            <button class="btn btn-outline" onclick="signUpCloudVault()">➕ تسجيل حساب</button>
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label>رابط الخزنة / المرجع (HTTPS)</label>
-            <input type="url" id="vaultUrlInput" placeholder="https://example.com/vault" />
-          </div>
-          <div class="form-group">
-            <label>معرّف الخزنة (Vault Key — يُعزل لكل متجر عبر RLS)</label>
-            <input type="text" id="vaultKeyInput" placeholder="مثال: VAULT-SYR-01" />
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label>رابط تحميل حزمة APK (HTTPS)</label>
-            <input type="url" id="apkUrlInput" placeholder="https://example.com/tajer-pro.apk" />
-          </div>
-          <div class="form-group">
-            <label>بصمة SHA-256 الرسمية لملف APK (لمنع الاستبدال)</label>
-            <input type="text" id="apkSha256Input" placeholder="64 حرفاً من SHA-256..." />
-          </div>
-        </div>
-
-        <div class="form-row" style="align-items:flex-end;">
-          <button class="btn btn-sky" onclick="saveVaultAndApkConfig()">💾 حفظ ومزامنة الخزنة</button>
-          <button class="btn btn-dark-sky" onclick="pullVaultFromCloud(true)">☁️ سحب من الخزنة السحابية</button>
-          <button class="btn btn-gold" onclick="downloadApkNow()">⬇️ تحميل APK الآن</button>
-          <button class="btn btn-outline" onclick="copyShareLink()">🔗 نسخ الرابط</button>
-          <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; margin:0;">
-            <input type="checkbox" id="autoBackupAfterApkError" checked onchange="toggleAutoBackupAfterApk()" />
-            نسخ تلقائي عند وجود خلل بعد تحميل APK
-          </label>
-        </div>
-        <div id="vaultSyncStatus" style="font-size:12px; color:var(--muted); margin-top:6px;"></div>
-      </div>
-
-      <div class="card">
-        <h3>💳 الدفع حسب دخل المتجر (3 فئات) والتحديث التلقائي بعد التجربة</h3>
-        <div class="form-row">
-          <div class="form-group">
-            <label>دخل المتجر الشهري التقديري (USD)</label>
-            <input type="number" id="monthlyStoreIncomeInput" step="10" placeholder="مثال: 800" oninput="autoSelectIncomeTier()" />
-          </div>
-          <div class="form-group">
-            <label>الفئة المعتمدة للدفع</label>
-            <select id="incomeTierSelect" onchange="renderBillingTiers()">
-              <option value="tier1">الفئة 1: دخل منخفض (أقل من 1,000$)</option>
-              <option value="tier2">الفئة 2: دخل متوسط (1,000$ إلى 3,999$)</option>
-              <option value="tier3">الفئة 3: دخل مرتفع (4,000$ فأكثر)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid-3" style="margin-bottom:10px;">
-          <div class="tier-box" id="tierCard1">
-            <strong>الفئة الأولى</strong>
-            <div style="font-size:11.5px; color:var(--muted);">دخل أقل من 1,000$</div>
-            <div style="font-weight:800; color:#0369a1; margin-top:4px;">رسوم مخفّضة</div>
-          </div>
-          <div class="tier-box" id="tierCard2">
-            <strong>الفئة الثانية</strong>
-            <div style="font-size:11.5px; color:var(--muted);">دخل من 1,000$ إلى 3,999$</div>
-            <div style="font-weight:800; color:#b45309; margin-top:4px;">رسوم متوسطة</div>
-          </div>
-          <div class="tier-box" id="tierCard3">
-            <strong>الفئة الثالثة</strong>
-            <div style="font-size:11.5px; color:var(--muted);">دخل 4,000$ فأكثر</div>
-            <div style="font-weight:800; color:#0284c7; margin-top:4px;">رسوم تجارية موسّعة</div>
-          </div>
-        </div>
-
-        <div style="margin-bottom:10px;">
-          <button class="btn btn-gold" onclick="activatePaymentForTier()">✅ تفعيل الدفع للفئة المختارة</button>
-          <span id="paymentActivationBadge" style="margin-right:8px; font-size:12px; font-weight:700; color:#0369a1;"></span>
-        </div>
-
-        <hr style="border:0; border-top:1px solid #bae6fd; margin:10px 0;" />
-
-        <div class="form-row">
-          <div class="form-group">
-            <label>الرابط التجريبي (HTTPS للاختبار قبل التحديث التلقائي)</label>
-            <input type="url" id="testLinkInput" placeholder="https://staging.example.com/tajer-pro" />
-          </div>
-          <div class="form-group" style="justify-content:flex-end; gap:6px; flex-direction:row; align-items:flex-end;">
-            <button class="btn btn-sky" onclick="runTestAndAutoUpdate()">⚡ تجربة وتحديث تلقائي</button>
-          </div>
-        </div>
-        <div id="testAutoUpdateStatus" style="font-size:12px; color:#0369a1; font-weight:700;"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 8. التعليمات -->
+  <!-- التعليمات -->
   <section id="guide" class="section">
     <div class="grid-2">
       <div class="card">
-        <h3>📘 دليل الاستخدام السريع</h3>
+        <h3>📘 دليل الاستخدام السريع للتاجر</h3>
         <ul class="guide-list">
           <li><strong>البيع والباركود:</strong> امسح الباركود بالكاميرا أو اكتب الاسم؛ إذا كان الصنف موجوداً يظهر عدد/وزن المبيع للزبون ثم «إضافة للفاتورة». وإذا كان الصنف جديداً تملأ بياناته وتضغط «حفظ بالمخزون» ثم «إضافة ما تم بيعه للزبون»، وبعدها «إتمام البيع».</li>
           <li><strong>التراجع والحذف المباشر:</strong> يمكن إلغاء وحذف أي فاتورة بيع، أو دين، أو شراء، أو نفقة، أو صنف مباشرة دون كلمة سر، مع إعادة الكميات للمخزون تلقائياً عند إلغاء البيع.</li>
@@ -839,11 +704,11 @@
       </div>
 
       <div class="card">
-        <h3>🛠️ توثيق تعديلات الكود والميزات</h3>
+        <h3>🛠️ سجل التعديلات التلقائي في التعليمات</h3>
         <div class="form-row">
           <div class="form-group">
             <label>عنوان الميزة المعدّلة</label>
-            <input type="text" id="guideFeatureTitleInput" placeholder="مثال: تصدير إكسل منفصل للديون والمخزون" />
+            <input type="text" id="guideFeatureTitleInput" placeholder="مثال: فصل واجهة التاجر عن الإدارة" />
           </div>
           <div class="form-group">
             <label>شرح التعديل وكيفية استخدامه</label>
@@ -915,22 +780,16 @@
       </div>
 
       <div class="setup-block">
-        <div class="setup-block-title">☁️ 3. الحفظ بدون إنترنت والخزنة وAPK</div>
+        <div class="setup-block-title">💾 3. الحفظ المحلي وملف الجوال</div>
         <div class="form-row">
-          <div class="form-group"><label>رابط الخزنة</label><input type="url" id="setupVaultUrl" /></div>
-          <div class="form-group"><label>رابط تحميل APK</label><input type="url" id="setupApkUrl" /></div>
-          <div class="form-group"><label>الرابط التجريبي</label><input type="url" id="setupTestUrl" /></div>
-        </div>
-        <div class="form-row">
-          <div class="form-group"><label>رابط / ملف Drive</label><input type="text" id="setupDriveRef" /></div>
           <div class="form-group"><label>اسم ملف الجوال المحلي</label><input type="text" id="setupMobileFile" /></div>
-        </div>
-        <div class="form-group" style="margin:0;">
-          <label>النسخ الاحتياطي التلقائي عند انقطاع الشبكة أو حدوث خلل</label>
-          <select id="setupAutoBackupOnError">
-            <option value="yes">مفعل تلقائياً (حفظ محلي + مزامنة عند عودة الإنترنت)</option>
-            <option value="no">يدوي فقط</option>
-          </select>
+          <div class="form-group">
+            <label>النسخ الاحتياطي التلقائي عند حدوث خلل</label>
+            <select id="setupAutoBackupOnError">
+              <option value="yes">مفعل تلقائياً</option>
+              <option value="no">يدوي فقط</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -996,7 +855,7 @@
   (function registerOfflineSupport() {
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       const swCode = `
-        const CACHE_NAME = 'tajer-pro-offline-v10';
+        const CACHE_NAME = 'tajer-pro-merchant-v11';
         self.addEventListener('install', e => {
           e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./']).catch(() => {})));
           self.skipWaiting();
@@ -1049,7 +908,7 @@
   async function deriveAesKey(secretPhrase, saltHex) {
     const baseKey = await crypto.subtle.importKey(
       'raw',
-      new TextEncoder().encode(secretPhrase + '|tajer-pro-max-shield'),
+      new TextEncoder().encode(secretPhrase + '|tajer-pro-merchant-shield'),
       'PBKDF2',
       false,
       ['deriveKey']
@@ -1076,7 +935,7 @@
     const cipherB64 = btoa(String.fromCharCode(...new Uint8Array(cipherBuf)));
     const ivB64 = btoa(String.fromCharCode(...ivBytes));
     const mac = await sha256Hex(saltHex + ':' + ivB64 + ':' + cipherB64);
-    return { v: 10, alg: 'AES-GCM', saltHex, ivB64, cipherB64, mac };
+    return { v: 11, alg: 'AES-GCM', saltHex, ivB64, cipherB64, mac };
   }
 
   async function decryptPayload(envelope, secretPhrase) {
@@ -1090,15 +949,6 @@
     const cipherBytes = Uint8Array.from(atob(envelope.cipherB64), c => c.charCodeAt(0));
     const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ivBytes }, key, cipherBytes);
     return JSON.parse(new TextDecoder().decode(plainBuf));
-  }
-
-  function isSafeHttpsUrl(urlStr) {
-    try {
-      const u = new URL(urlStr);
-      return u.protocol === 'https:';
-    } catch (e) {
-      return false;
-    }
   }
 
   const CURRENCIES_META = [
@@ -1117,29 +967,10 @@
     merchantRecoveryOtp: null,
     recoveryOtpExpiresAt: 0,
     recoveryOtpAttempts: 0,
-    offlineSyncQueue: [],
-    vault: {
-      url: '',
-      key: '',
-      cloudUrl: '',
-      cloudAnonKey: '',
-      cloudEmail: '',
-      cloudConnected: false,
-      lastCloudSyncAt: '',
-      apkUrl: '',
-      apkSha256: '',
-      testUrl: '',
-      autoBackupAfterApkError: true,
-      apkDownloaded: false,
-      lastAutoUpdateAt: '',
-      monthlyIncomeUsd: 0,
-      incomeTier: 'tier1',
-      paymentActivated: false
-    },
+    localActivityCount: 0,
     setup: {
       phoneNumber: '',
       backupEmail: '',
-      driveRef: '',
       mobileFile: 'tajer-pro-mobile-data.json',
       autoBackupOnError: 'yes'
     },
@@ -1166,20 +997,14 @@
     guideChangelog: [
       {
         date: '2026-12-15',
-        feature: 'تصدير إكسل منفصل للديون والمخزون + تحديث التعليمات تلقائياً',
-        details: 'إضافة زرّي تصدير إكسل منفصلين للديون والمخزون في قسم الاستعادة والنسخ، وتحديث سجل التعليمات تلقائياً بكل تعديل يُجرى على الملف.'
-      },
-      {
-        date: '2026-12-15',
-        feature: 'نسخة التاجر المبسّطة + حاسبة العملات + التراجع والحذف المباشر',
-        details: 'فصل التصدير اليومي عن النسخة الكاملة، وتثبيت شريط الدولار والليرة مع تقريب الكسور العشرية، وتبسيط الباركود، وتفعيل التراجع والحذف المباشر بدون كلمة سر.'
+        feature: 'إزالة ما يخص الإدارة وتخصيص النسخة للتاجر + تحديث التعليمات تلقائياً',
+        details: 'إزالة أقسام وأدوات الإدارة من واجهة التاجر وتحديث سجل التعليمات تلقائياً مع كل تعديل، مع بقاء التصدير اليومي، النسخة الكاملة، التصدير المنفصل، العملات والحاسبة، والتراجع والحذف المباشر بدون كلمة سر.'
       }
     ]
   };
 
   let appState = JSON.parse(JSON.stringify(INITIAL_STATE));
   let activeScanners = { pos: null, pur: null };
-  let supabaseClient = null;
   let activeExistingProduct = null;
   let lastSavedNewProduct = null;
   let lastCalcFormatted = '1,500,000 ل.س';
@@ -1188,170 +1013,8 @@
     return +Number(val || 0).toFixed(2);
   }
 
-  function initSupabaseClientIfReady() {
-    const url = (appState.vault && appState.vault.cloudUrl) ? appState.vault.cloudUrl.trim() : '';
-    const key = (appState.vault && appState.vault.cloudAnonKey) ? appState.vault.cloudAnonKey.trim() : '';
-    if (url && key && isSafeHttpsUrl(url) && window.supabase && typeof window.supabase.createClient === 'function') {
-      supabaseClient = window.supabase.createClient(url, key);
-      return supabaseClient;
-    }
-    supabaseClient = null;
-    return null;
-  }
-
-  async function signInCloudVault() {
-    const url = sanitizeText(document.getElementById('cloudProjectUrlInput').value, 250);
-    const key = document.getElementById('cloudAnonKeyInput').value.trim();
-    const email = sanitizeText(document.getElementById('cloudAuthEmailInput').value, 150);
-    const password = document.getElementById('cloudAuthPassInput').value;
-
-    if (!url || !isSafeHttpsUrl(url) || !key) {
-      return alert('أدخل رابط مشروع السحابة (HTTPS) والمفتاح العام (Anon Key) أولاً.');
-    }
-    if (!email || !password) {
-      return alert('أدخل بريد الحساب السحابي وكلمة السر.');
-    }
-
-    appState.vault.cloudUrl = url;
-    appState.vault.cloudAnonKey = key;
-    appState.vault.cloudEmail = email;
-    const client = initSupabaseClientIfReady();
-    if (!client) return alert('تعذر تهيئة عميل السحابة.');
-
-    const { data, error } = await client.auth.signInWithPassword({ email, password });
-    if (error) {
-      return alert('فشل تسجيل الدخول السحابي: ' + error.message);
-    }
-    appState.vault.cloudConnected = Boolean(data && data.user);
-    await persistAll('تسجيل دخول الخزنة السحابية');
-    renderVaultAndBilling();
-    alert('تم تسجيل الدخول إلى الخزنة السحابية بنجاح.');
-  }
-
-  async function signUpCloudVault() {
-    const url = sanitizeText(document.getElementById('cloudProjectUrlInput').value, 250);
-    const key = document.getElementById('cloudAnonKeyInput').value.trim();
-    const email = sanitizeText(document.getElementById('cloudAuthEmailInput').value, 150);
-    const password = document.getElementById('cloudAuthPassInput').value;
-
-    if (!url || !isSafeHttpsUrl(url) || !key) {
-      return alert('أدخل رابط مشروع السحابة (HTTPS) والمفتاح العام (Anon Key) أولاً.');
-    }
-    if (!email || !password || password.length < 6) {
-      return alert('أدخل بريداً صحيحاً وكلمة سر لا تقل عن 6 أحرف.');
-    }
-
-    appState.vault.cloudUrl = url;
-    appState.vault.cloudAnonKey = key;
-    appState.vault.cloudEmail = email;
-    const client = initSupabaseClientIfReady();
-    if (!client) return alert('تعذر تهيئة عميل السحابة.');
-
-    const { data, error } = await client.auth.signUp({ email, password });
-    if (error) {
-      return alert('تعذر إنشاء الحساب السحابي: ' + error.message);
-    }
-    appState.vault.cloudConnected = Boolean(data && data.session);
-    await persistAll('إنشاء حساب الخزنة السحابية');
-    renderVaultAndBilling();
-    alert('تم تسجيل الحساب السحابي. إذا طُلب تأكيد البريد، فعّله ثم اضغط «دخول السحابة».');
-  }
-
-  async function pushVaultToCloud(encryptedEnvelope) {
-    if (!navigator.onLine) return { ok: false, reason: 'OFFLINE' };
-    const client = initSupabaseClientIfReady();
-    if (!client) return { ok: false, reason: 'NO_CLIENT' };
-
-    const { data: userData } = await client.auth.getUser();
-    const user = userData && userData.user;
-    if (!user) return { ok: false, reason: 'NOT_AUTHENTICATED' };
-
-    const vaultKey = sanitizeText(appState.vault.key || 'DEFAULT-VAULT', 120);
-    const row = {
-      owner_id: user.id,
-      vault_key: vaultKey,
-      vault_url: sanitizeText(appState.vault.url || '', 300),
-      encrypted_snapshot: encryptedEnvelope,
-      updated_at: new Date().toISOString()
-    };
-
-    const { error } = await client
-      .from('merchant_vaults')
-      .upsert(row, { onConflict: 'owner_id,vault_key' });
-
-    if (error) {
-      return { ok: false, reason: error.message };
-    }
-    appState.vault.cloudConnected = true;
-    appState.vault.lastCloudSyncAt = new Date().toLocaleString('ar-SY');
-    return { ok: true };
-  }
-
-  async function pullVaultFromCloud(showAlert = false) {
-    if (!navigator.onLine) {
-      if (showAlert) alert('الجهاز غير متصل بالإنترنت حالياً.');
-      return false;
-    }
-    const client = initSupabaseClientIfReady();
-    if (!client) {
-      if (showAlert) alert('أدخل رابط مشروع السحابة والمفتاح العام وسجّل الدخول أولاً.');
-      return false;
-    }
-
-    const { data: userData } = await client.auth.getUser();
-    const user = userData && userData.user;
-    if (!user) {
-      if (showAlert) alert('يرجى تسجيل الدخول إلى الحساب السحابي أولاً لتطبيق صلاحيات RLS.');
-      return false;
-    }
-
-    const vaultKey = sanitizeText(appState.vault.key || 'DEFAULT-VAULT', 120);
-    const { data, error } = await client
-      .from('merchant_vaults')
-      .select('encrypted_snapshot, updated_at')
-      .eq('owner_id', user.id)
-      .eq('vault_key', vaultKey)
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (error) {
-      if (showAlert) alert('خطأ أثناء سحب الخزنة من السحابة: ' + error.message);
-      return false;
-    }
-    if (!data || !data.encrypted_snapshot) {
-      if (showAlert) alert('لا توجد نسخة سحابية محفوظة لهذا المعرّف حتى الآن.');
-      return false;
-    }
-
-    try {
-      const secret = vaultKey || 'LOCAL-MERCHANT-MAX-SHIELD';
-      const decrypted = await decryptPayload(data.encrypted_snapshot, secret);
-      if (decrypted && decrypted.data) {
-        const savedCloudCfg = {
-          cloudUrl: appState.vault.cloudUrl,
-          cloudAnonKey: appState.vault.cloudAnonKey,
-          cloudEmail: appState.vault.cloudEmail,
-          cloudConnected: true,
-          lastCloudSyncAt: new Date().toLocaleString('ar-SY')
-        };
-        appState = { ...INITIAL_STATE, ...decrypted.data };
-        appState.vault = { ...appState.vault, ...savedCloudCfg };
-        applyBrandLogo();
-        applyLanguage(appState.language || 'ar');
-        populateCurrencySelects();
-        renderAll();
-        if (showAlert) alert('تم سحب واستعادة الخزنة السحابية المشفّرة بنجاح.');
-        return true;
-      }
-    } catch (e) {
-      if (showAlert) alert('تعذر فك تشفير النسخة السحابية أو تم اكتشاف تلاعب.');
-    }
-    return false;
-  }
-
-  function getDeviceVaultSecret() {
-    return (appState.vault && appState.vault.key) ? appState.vault.key : 'LOCAL-MERCHANT-MAX-SHIELD';
+  function getMerchantSecret() {
+    return 'TAJER-PRO-MERCHANT-SHIELD';
   }
 
   function recordFeatureChange(feature, details, skipAutoLog = false) {
@@ -1395,43 +1058,32 @@
 
   async function persistAll(reason = 'تحديث بيانات', isGuideEntry = false) {
     if (!isGuideEntry) {
-      recordFeatureChange('تحديث تلقائي للملف', `تم تحديث سجل البيانات: ${sanitizeText(reason, 180)}`);
+      appState.localActivityCount = (appState.localActivityCount || 0) + 1;
+      recordFeatureChange('تحديث تلقائي للملف', `تم تحديث سجل التاجر: ${sanitizeText(reason, 180)}`);
     }
     const snapshot = {
       savedAt: new Date().toISOString(),
       reason,
       data: appState
     };
-    let encrypted = null;
     try {
-      encrypted = await encryptPayload(snapshot, getDeviceVaultSecret());
-      localStorage.setItem('tajer_pro_enc_v10', JSON.stringify(encrypted));
-      localStorage.setItem('tajer_pro_cloud_mirror_enc', JSON.stringify(encrypted));
+      const encrypted = await encryptPayload(snapshot, getMerchantSecret());
+      localStorage.setItem('tajer_pro_merchant_enc_v11', JSON.stringify(encrypted));
       localStorage.setItem((appState.setup.mobileFile || 'tajer-pro-mobile-data.json') + '.enc', JSON.stringify(encrypted));
     } catch (e) {
-      localStorage.setItem('tajer_pro_hybrid_v2', JSON.stringify(appState));
-    }
-
-    if (!navigator.onLine) {
-      appState.offlineSyncQueue.push({ at: new Date().toISOString(), reason });
-    } else if (encrypted && appState.vault && appState.vault.cloudUrl && appState.vault.cloudAnonKey) {
-      const cloudRes = await pushVaultToCloud(encrypted);
-      if (!cloudRes.ok && cloudRes.reason !== 'NOT_AUTHENTICATED') {
-        appState.offlineSyncQueue.push({ at: new Date().toISOString(), reason: reason + ' (سحابي)' });
-      }
+      localStorage.setItem('tajer_pro_merchant_fallback', JSON.stringify(appState));
     }
     updateNetworkStatusUI();
   }
 
   async function loadEncryptedStateOnBoot() {
-    const rawEnc = localStorage.getItem('tajer_pro_enc_v10') || localStorage.getItem('tajer_pro_enc_v9') || localStorage.getItem('tajer_pro_enc_v8');
+    const rawEnc = localStorage.getItem('tajer_pro_merchant_enc_v11') || localStorage.getItem('tajer_pro_enc_v10') || localStorage.getItem('tajer_pro_enc_v9');
     if (rawEnc) {
       try {
         const env = JSON.parse(rawEnc);
-        const decoded = await decryptPayload(env, 'LOCAL-MERCHANT-MAX-SHIELD');
+        const decoded = await decryptPayload(env, getMerchantSecret());
         if (decoded && decoded.data) {
           appState = { ...INITIAL_STATE, ...decoded.data };
-          initSupabaseClientIfReady();
           return;
         }
       } catch (err) {}
@@ -1441,44 +1093,23 @@
   function updateNetworkStatusUI() {
     const badge = document.getElementById('networkModeBadge');
     const qInfo = document.getElementById('pendingSyncQueueInfo');
-    const qLen = (appState.offlineSyncQueue || []).length;
-
     if (navigator.onLine) {
       badge.className = 'pill pill-online';
-      badge.textContent = appState.vault.cloudConnected
-        ? 'متصل — الخزنة السحابية (RLS) نشطة'
-        : 'متصل — تشفير AES-GCM';
+      badge.textContent = 'متصل — تشفير AES-GCM';
     } else {
       badge.className = 'pill pill-offline';
       badge.textContent = 'بدون إنترنت — تشفير محلي آمن';
     }
     if (qInfo) {
-      qInfo.textContent = `سجل المزامنة المعلّق أثناء الانقطاع: ${qLen} حركة`;
+      qInfo.textContent = `سجل الحركات المحلية المحفوظة: ${appState.localActivityCount || 0} حركة`;
     }
   }
 
-  async function syncOfflineQueueNow() {
-    if (!navigator.onLine) {
-      return alert('الجهاز غير متصل بالإنترنت حالياً. البيانات مشفّرة ومحفوظة محلياً وستُزامن تلقائياً فور عودة الاتصال.');
-    }
-    const count = (appState.offlineSyncQueue || []).length;
-    appState.offlineSyncQueue = [];
-    await persistAll('مزامنة سحابية كاملة');
-    updateNetworkStatusUI();
-    renderVaultAndBilling();
-    alert(`تمت مزامنة البيانات المشفّرة بنجاح (${count} حركة معلّقة تمت معالجتها).`);
-  }
-
-  window.addEventListener('online', async () => {
-    if ((appState.offlineSyncQueue || []).length > 0) appState.offlineSyncQueue = [];
-    await persistAll('مزامنة تلقائية فور عودة الإنترنت');
-    updateNetworkStatusUI();
-  });
-
+  window.addEventListener('online', () => updateNetworkStatusUI());
   window.addEventListener('offline', () => updateNetworkStatusUI());
 
   window.addEventListener('error', () => {
-    if (appState.setup.autoBackupOnError === 'yes' || (appState.vault.apkDownloaded && appState.vault.autoBackupAfterApkError)) {
+    if (appState.setup.autoBackupOnError === 'yes') {
       sendBackupNow(true);
     }
   });
@@ -1532,10 +1163,6 @@
 
     document.getElementById('setupPhoneNumber').value = appState.setup.phoneNumber || '';
     document.getElementById('setupBackupEmail').value = appState.setup.backupEmail || '';
-    document.getElementById('setupVaultUrl').value = appState.vault.url || '';
-    document.getElementById('setupApkUrl').value = appState.vault.apkUrl || '';
-    document.getElementById('setupTestUrl').value = appState.vault.testUrl || '';
-    document.getElementById('setupDriveRef').value = appState.setup.driveRef || '';
     document.getElementById('setupMobileFile').value = appState.setup.mobileFile || 'tajer-pro-mobile-data.json';
     document.getElementById('setupAutoBackupOnError').value = appState.setup.autoBackupOnError || 'yes';
 
@@ -1602,17 +1229,12 @@
     persistAll('تحقق برمز الاستعادة');
   }
 
-  async function restoreFromCloudSnapshot() {
-    const pulled = await pullVaultFromCloud(false);
-    if (pulled) {
-      alert('تمت استعادة البيانات من الخزنة السحابية (RLS) بنجاح.');
-      return;
-    }
-    const rawEnc = localStorage.getItem('tajer_pro_cloud_mirror_enc') || localStorage.getItem((appState.setup.mobileFile || 'tajer-pro-mobile-data.json') + '.enc');
-    if (!rawEnc) return alert('لا توجد نسخة محفوظة على السحابة أو على هذا الجهاز.');
+  async function restoreFromLocalSnapshot() {
+    const rawEnc = localStorage.getItem('tajer_pro_merchant_enc_v11') || localStorage.getItem((appState.setup.mobileFile || 'tajer-pro-mobile-data.json') + '.enc');
+    if (!rawEnc) return alert('لا توجد نسخة مشفّرة محفوظة على هذا الجهاز.');
     try {
       const env = JSON.parse(rawEnc);
-      const parsed = await decryptPayload(env, getDeviceVaultSecret());
+      const parsed = await decryptPayload(env, getMerchantSecret());
       if (parsed && parsed.data) {
         appState = { ...INITIAL_STATE, ...parsed.data };
         applyBrandLogo();
@@ -1629,20 +1251,9 @@
 
   async function saveSetupModal() {
     const phoneVal = sanitizeText(document.getElementById('setupPhoneNumber').value, 30);
-    const vUrl = sanitizeText(document.getElementById('setupVaultUrl').value, 300);
-    const aUrl = sanitizeText(document.getElementById('setupApkUrl').value, 300);
-    const tUrl = sanitizeText(document.getElementById('setupTestUrl').value, 300);
-    if (vUrl && !isSafeHttpsUrl(vUrl)) return alert('رابط الخزنة يجب أن يبدأ بـ https://.');
-    if (aUrl && !isSafeHttpsUrl(aUrl)) return alert('رابط تحميل APK يجب أن يبدأ بـ https://.');
-    if (tUrl && !isSafeHttpsUrl(tUrl)) return alert('الرابط التجريبي يجب أن يبدأ بـ https://.');
-
     appState.language = document.getElementById('setupLanguageSelect').value;
     if (phoneVal) appState.setup.phoneNumber = phoneVal;
     appState.setup.backupEmail = sanitizeText(document.getElementById('setupBackupEmail').value, 120);
-    appState.vault.url = vUrl;
-    appState.vault.apkUrl = aUrl;
-    appState.vault.testUrl = tUrl;
-    appState.setup.driveRef = sanitizeText(document.getElementById('setupDriveRef').value, 200);
     appState.setup.mobileFile = sanitizeText(document.getElementById('setupMobileFile').value, 120) || 'tajer-pro-mobile-data.json';
     appState.setup.autoBackupOnError = document.getElementById('setupAutoBackupOnError').value;
 
@@ -1652,151 +1263,13 @@
     renderAll();
   }
 
-  async function saveVaultAndApkConfig() {
-    const cUrl = sanitizeText(document.getElementById('cloudProjectUrlInput').value, 250);
-    const cKey = document.getElementById('cloudAnonKeyInput').value.trim();
-    const vUrl = sanitizeText(document.getElementById('vaultUrlInput').value, 300);
-    const aUrl = sanitizeText(document.getElementById('apkUrlInput').value, 300);
-    const shaVal = sanitizeText(document.getElementById('apkSha256Input').value, 128).toLowerCase();
-
-    if (cUrl && !isSafeHttpsUrl(cUrl)) return alert('رابط مشروع السحابة يجب أن يبدأ بـ https://.');
-    if (vUrl && !isSafeHttpsUrl(vUrl)) return alert('رابط الخزنة يجب أن يبدأ بـ https://.');
-    if (aUrl && !isSafeHttpsUrl(aUrl)) return alert('رابط APK يجب أن يبدأ بـ https://.');
-    if (shaVal && !/^[a-f0-9]{64}$/.test(shaVal)) {
-      return alert('بصمة SHA-256 يجب أن تكون 64 حرفاً ست عشرياً (0-9 و a-f).');
-    }
-
-    if (cUrl) appState.vault.cloudUrl = cUrl;
-    if (cKey) appState.vault.cloudAnonKey = cKey;
-    appState.vault.url = vUrl;
-    appState.vault.key = sanitizeText(document.getElementById('vaultKeyInput').value, 120);
-    appState.vault.apkUrl = aUrl;
-    appState.vault.apkSha256 = shaVal;
-    initSupabaseClientIfReady();
-
-    await persistAll('تحديث ربط الخزنة والسحابة ورابط APK وبصمة SHA-256');
-    renderVaultAndBilling();
-    alert('تم حفظ إعدادات الخزنة والمزامنة بنجاح.');
-  }
-
-  function downloadApkNow() {
-    const url = sanitizeText(document.getElementById('apkUrlInput').value || appState.vault.apkUrl || '', 300);
-    if (!url) return alert('أدخل رابط تحميل حزمة APK أولاً.');
-    if (!isSafeHttpsUrl(url)) return alert('لأسباب أمنية، يُسمح بالتحميل من روابط https:// فقط.');
-    appState.vault.apkUrl = url;
-    appState.vault.apkDownloaded = true;
-    persistAll('بدء تحميل حزمة APK');
-
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'tajer-pro.apk';
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    const shaNote = appState.vault.apkSha256 ? ` | SHA-256 المعتمد: ${appState.vault.apkSha256}` : ' | يُنصح بتثبيت بصمة SHA-256 للتحقق من سلامة الملف';
-    document.getElementById('vaultSyncStatus').textContent = `تم بدء تحميل APK الآمن من: ${url}${shaNote}`;
-  }
-
-  function copyShareLink() {
-    const shareTarget = sanitizeText(document.getElementById('apkUrlInput').value || appState.vault.apkUrl || document.getElementById('testLinkInput').value || window.location.href, 300);
-    if (!shareTarget) return;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(shareTarget).catch(() => {});
-    }
-    alert('الرابط الجاهز للمشاركة:\n' + shareTarget);
-  }
-
-  function toggleAutoBackupAfterApk() {
-    appState.vault.autoBackupAfterApkError = document.getElementById('autoBackupAfterApkError').checked;
-    persistAll('تحديث حالة النسخة الاحتياطية بعد تحميل APK عند الخلل');
-  }
-
-  function runTestAndAutoUpdate() {
-    const testUrl = sanitizeText(document.getElementById('testLinkInput').value || appState.vault.testUrl || '', 300);
-    if (!testUrl) return alert('أدخل الرابط التجريبي أولاً.');
-    if (!isSafeHttpsUrl(testUrl)) return alert('الرابط التجريبي يجب أن يبدأ بـ https://.');
-    appState.vault.testUrl = testUrl;
-    appState.vault.lastAutoUpdateAt = new Date().toLocaleString('ar-SY');
-    persistAll('تحديث تلقائي بعد نجاح الاختبار على الرابط التجريبي: ' + testUrl);
-    document.getElementById('testAutoUpdateStatus').textContent =
-      `تمت التجربة على (${testUrl}) وتطبيق التحديث تلقائياً — آخر تحديث: ${appState.vault.lastAutoUpdateAt}`;
-    renderGuideChangelog();
-  }
-
-  function autoSelectIncomeTier() {
-    const inc = parseFloat(document.getElementById('monthlyStoreIncomeInput').value) || 0;
-    appState.vault.monthlyIncomeUsd = inc;
-    let tier = 'tier1';
-    if (inc >= 4000) tier = 'tier3';
-    else if (inc >= 1000) tier = 'tier2';
-    appState.vault.incomeTier = tier;
-    document.getElementById('incomeTierSelect').value = tier;
-    renderBillingTiers();
-  }
-
-  function activatePaymentForTier() {
-    appState.vault.incomeTier = document.getElementById('incomeTierSelect').value;
-    appState.vault.paymentActivated = true;
-    persistAll('تفعيل الدفع حسب فئة دخل المتجر: ' + appState.vault.incomeTier);
-    renderBillingTiers();
-  }
-
-  function renderBillingTiers() {
-    const tier = appState.vault.incomeTier || 'tier1';
-    document.getElementById('monthlyStoreIncomeInput').value = appState.vault.monthlyIncomeUsd || '';
-    document.getElementById('incomeTierSelect').value = tier;
-    ['tier1', 'tier2', 'tier3'].forEach((t, idx) => {
-      const box = document.getElementById('tierCard' + (idx + 1));
-      if (box) box.classList.toggle('active-tier', t === tier);
-    });
-    const tierNames = { tier1: 'الفئة الأولى', tier2: 'الفئة الثانية', tier3: 'الفئة الثالثة' };
-    document.getElementById('paymentActivationBadge').textContent = appState.vault.paymentActivated
-      ? `مفعّل لـ (${tierNames[tier]})`
-      : `محدد على (${tierNames[tier]}) — بانتظار التفعيل`;
-  }
-
-  function renderVaultAndBilling() {
-    document.getElementById('cloudProjectUrlInput').value = appState.vault.cloudUrl || '';
-    if (appState.vault.cloudAnonKey && !document.getElementById('cloudAnonKeyInput').value) {
-      document.getElementById('cloudAnonKeyInput').value = appState.vault.cloudAnonKey;
-    }
-    document.getElementById('cloudAuthEmailInput').value = appState.vault.cloudEmail || '';
-    document.getElementById('vaultUrlInput').value = appState.vault.url || '';
-    document.getElementById('vaultKeyInput').value = appState.vault.key || '';
-    document.getElementById('apkUrlInput').value = appState.vault.apkUrl || '';
-    document.getElementById('apkSha256Input').value = appState.vault.apkSha256 || '';
-    document.getElementById('testLinkInput').value = appState.vault.testUrl || '';
-    document.getElementById('autoBackupAfterApkError').checked = appState.vault.autoBackupAfterApkError !== false;
-
-    const linked = Boolean(appState.vault.url || appState.vault.key || appState.vault.cloudConnected);
-    document.getElementById('vaultStatusBadge').textContent = appState.vault.cloudConnected
-      ? 'الخزنة: سحابية (RLS)'
-      : (linked ? 'الخزنة: مرتبطة' : 'الخزنة: جاهزة للربط');
-
-    const shaInfo = appState.vault.apkSha256 ? ` | بصمة APK: ${appState.vault.apkSha256.slice(0, 16)}...` : '';
-    const cloudSyncText = appState.vault.lastCloudSyncAt ? ` | آخر مزامنة سحابية: ${appState.vault.lastCloudSyncAt}` : '';
-    document.getElementById('vaultSyncStatus').textContent = linked
-      ? `الخزنة: ${appState.vault.url || 'معرّف مفعّل'}${cloudSyncText}${shaInfo}`
-      : `أدخل بيانات السحابة أو رابط الخزنة لحفظ الربط.${shaInfo}`;
-
-    if (appState.vault.lastAutoUpdateAt) {
-      document.getElementById('testAutoUpdateStatus').textContent =
-        `تم تطبيق التحديث التلقائي مسبقاً بعد التجربة — آخر تحديث: ${appState.vault.lastAutoUpdateAt}`;
-    }
-    renderBillingTiers();
-  }
-
   function renderRecoveryInputs() {
     const emailEl = document.getElementById('recoveryEmailInput');
     const phoneEl = document.getElementById('recoveryPhoneInput');
-    if (emailEl && !emailEl.value) emailEl.value = appState.setup.backupEmail || appState.vault.cloudEmail || '';
+    if (emailEl && !emailEl.value) emailEl.value = appState.setup.backupEmail || '';
     if (phoneEl && !phoneEl.value) phoneEl.value = appState.setup.phoneNumber || '';
   }
 
-  // الباركود والبيع
   async function toggleScanner(mode) {
     const box = document.getElementById(mode === 'pos' ? 'scanBoxPos' : 'scanBoxPur');
     if (box.classList.contains('open')) {
@@ -2618,7 +2091,7 @@
       'الأصناف المباعة': d.items.map(it => `${it.name} (${roundTwo(it.qty)})`).join('، '),
       'الدين (USD)': roundTwo(d.totalUsd || 0),
       'الدين (SYP)': Math.round(d.totalSyp || 0)
-    }));
+    });
 
     const summarySheet = [{
       'التاريخ اليومي': todayIso,
@@ -2716,15 +2189,13 @@
       exportedAt: new Date().toISOString(),
       dailyDate: todayIso,
       isAutoError,
-      vault: appState.vault,
       setup: {
         phoneNumber: appState.setup.phoneNumber,
-        backupEmail: appState.setup.backupEmail,
-        driveRef: appState.setup.driveRef
+        backupEmail: appState.setup.backupEmail
       },
       data: appState
     };
-    const encryptedPack = await encryptPayload(rawSnapshot, getDeviceVaultSecret());
+    const encryptedPack = await encryptPayload(rawSnapshot, getMerchantSecret());
     const payload = JSON.stringify(encryptedPack, null, 2);
 
     const blob = new Blob([payload], { type: 'application/json' });
@@ -2743,7 +2214,7 @@
         const parsed = JSON.parse(reader.result);
         let restored = null;
         if (parsed && parsed.cipherB64) {
-          restored = await decryptPayload(parsed, getDeviceVaultSecret());
+          restored = await decryptPayload(parsed, getMerchantSecret());
         } else {
           restored = parsed;
         }
@@ -2771,7 +2242,6 @@
   function renderAll() {
     updateNetworkStatusUI();
     renderCurrencies();
-    renderVaultAndBilling();
     renderRecoveryInputs();
     renderExpenseAutoRows();
     renderCart();
