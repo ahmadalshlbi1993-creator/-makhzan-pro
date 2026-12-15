@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0284c7" />
-  <title>تاجر برو | نظام التاجر للمبيعات والمخزون والديون</title>
+  <title>تاجر برو | نظام المبيعات والمخزون والديون</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
@@ -113,6 +113,7 @@
     input, select, textarea {
       padding: 8px 10px; border: 1px solid #7dd3fc; border-radius: 8px; font-size: 13px; background: #fff;
     }
+    textarea { min-height: 70px; resize: vertical; }
 
     .btn {
       padding: 8px 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 12.5px;
@@ -686,6 +687,12 @@
           <button class="btn btn-outline" onclick="exportStockOnlyExcel()">📦 تصدير المخزون Excel</button>
           <button class="btn btn-dark-sky" onclick="sendBackupNow(false)">📤 تنزيل نسخة احتياطية مشفّرة</button>
         </div>
+
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>اقتراحات حول تطوير البرنامج (تُرسل بعنوان: اقتراحات حول تطوير البرنامج)</label>
+          <textarea id="devSuggestionText" placeholder="اكتب ملاحظتك أو اقتراحك لتطوير البرنامج..."></textarea>
+        </div>
+        <button class="btn btn-gold" onclick="sendDevSuggestion()">✉️ إرسال الاقتراح</button>
       </div>
     </div>
   </section>
@@ -855,7 +862,7 @@
   (function registerOfflineSupport() {
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       const swCode = `
-        const CACHE_NAME = 'tajer-pro-merchant-v11';
+        const CACHE_NAME = 'tajer-pro-merchant-v12';
         self.addEventListener('install', e => {
           e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./']).catch(() => {})));
           self.skipWaiting();
@@ -935,7 +942,7 @@
     const cipherB64 = btoa(String.fromCharCode(...new Uint8Array(cipherBuf)));
     const ivB64 = btoa(String.fromCharCode(...ivBytes));
     const mac = await sha256Hex(saltHex + ':' + ivB64 + ':' + cipherB64);
-    return { v: 11, alg: 'AES-GCM', saltHex, ivB64, cipherB64, mac };
+    return { v: 12, alg: 'AES-GCM', saltHex, ivB64, cipherB64, mac };
   }
 
   async function decryptPayload(envelope, secretPhrase) {
@@ -994,6 +1001,7 @@
     creditSales: [],
     purchases: [],
     expenses: [],
+    suggestions: [],
     guideChangelog: [
       {
         date: '2026-12-15',
@@ -1068,7 +1076,7 @@
     };
     try {
       const encrypted = await encryptPayload(snapshot, getMerchantSecret());
-      localStorage.setItem('tajer_pro_merchant_enc_v11', JSON.stringify(encrypted));
+      localStorage.setItem('tajer_pro_merchant_enc_v12', JSON.stringify(encrypted));
       localStorage.setItem((appState.setup.mobileFile || 'tajer-pro-mobile-data.json') + '.enc', JSON.stringify(encrypted));
     } catch (e) {
       localStorage.setItem('tajer_pro_merchant_fallback', JSON.stringify(appState));
@@ -1077,7 +1085,7 @@
   }
 
   async function loadEncryptedStateOnBoot() {
-    const rawEnc = localStorage.getItem('tajer_pro_merchant_enc_v11') || localStorage.getItem('tajer_pro_enc_v10') || localStorage.getItem('tajer_pro_enc_v9');
+    const rawEnc = localStorage.getItem('tajer_pro_merchant_enc_v12') || localStorage.getItem('tajer_pro_merchant_enc_v11') || localStorage.getItem('tajer_pro_enc_v7');
     if (rawEnc) {
       try {
         const env = JSON.parse(rawEnc);
@@ -1230,7 +1238,7 @@
   }
 
   async function restoreFromLocalSnapshot() {
-    const rawEnc = localStorage.getItem('tajer_pro_merchant_enc_v11') || localStorage.getItem((appState.setup.mobileFile || 'tajer-pro-mobile-data.json') + '.enc');
+    const rawEnc = localStorage.getItem('tajer_pro_merchant_enc_v12') || localStorage.getItem('tajer_pro_merchant_enc_v11') || localStorage.getItem((appState.setup.mobileFile || 'tajer-pro-mobile-data.json') + '.enc');
     if (!rawEnc) return alert('لا توجد نسخة مشفّرة محفوظة على هذا الجهاز.');
     try {
       const env = JSON.parse(rawEnc);
@@ -2091,7 +2099,7 @@
       'الأصناف المباعة': d.items.map(it => `${it.name} (${roundTwo(it.qty)})`).join('، '),
       'الدين (USD)': roundTwo(d.totalUsd || 0),
       'الدين (SYP)': Math.round(d.totalSyp || 0)
-    });
+    }));
 
     const summarySheet = [{
       'التاريخ اليومي': todayIso,
@@ -2230,6 +2238,19 @@
       }
     };
     reader.readAsText(file);
+  }
+
+  function sendDevSuggestion() {
+    const txt = sanitizeText(document.getElementById('devSuggestionText').value, 1000);
+    if (!txt) return alert('اكتب اقتراحك أو ملاحظتك أولاً.');
+    appState.suggestions.unshift({
+      title: 'اقتراحات حول تطوير البرنامج',
+      date: new Date().toLocaleString('ar-SY'),
+      text: txt
+    });
+    document.getElementById('devSuggestionText').value = '';
+    persistAll('إرسال اقتراح حول تطوير البرنامج');
+    alert('تم تسجيل الرسالة بعنوان: اقتراحات حول تطوير البرنامج.');
   }
 
   function formatMoney(val, code) {
