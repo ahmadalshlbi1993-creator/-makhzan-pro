@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0284c7" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="تاجر برو" />
   <title>تاجر برو | نظام المبيعات والمخزون والديون</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -139,6 +142,13 @@
     .btn-danger { background: #dc2626; color: #fff; }
     .btn-outline { background: #fff; border: 1px solid #38bdf8; color: #0369a1; }
 
+    .qty-ctrl { display: inline-flex; align-items: center; gap: 4px; }
+    .qty-btn {
+      padding: 2px 7px; border-radius: 6px; border: 1px solid #7dd3fc;
+      background: #e0f2fe; color: #0369a1; font-weight: 800; cursor: pointer;
+    }
+    .qty-inline-input { width: 64px; padding: 4px 6px; text-align: center; font-size: 12px; }
+
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th, td { padding: 8px; border-bottom: 1px solid #e0f2fe; text-align: right; }
@@ -158,6 +168,10 @@
     .low-stock-badge {
       background: #fef3c7; color: #92400e; border: 1px solid #f59e0b;
       padding: 2px 7px; border-radius: 10px; font-size: 10.5px; font-weight: 800; margin-right: 4px;
+    }
+    .low-stock-alert-bar {
+      display: none; background: #fef9c3; border: 1px solid #eab308; color: #854d0e;
+      padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; margin-bottom: 10px;
     }
 
     .usd { color: #0369a1; font-weight: 800; }
@@ -215,7 +229,7 @@
     .guide-list { margin: 0; padding-right: 18px; line-height: 1.75; font-size: 13px; }
 
     @media print {
-      header, .fx-bar, nav, .btn, .scan-box, #setupModal, #ownerPassModal { display: none !important; }
+      header, .fx-bar, nav, .btn, .scan-box, #setupModal, #ownerPassModal, #pinLockModal { display: none !important; }
       body { background: #fff; }
       .card { box-shadow: none; border: 1px solid #ccc; }
     }
@@ -240,12 +254,16 @@
     <span class="pill" id="clockBadge">--:--:--</span>
     <button type="button" class="btn btn-gold" style="padding:5px 10px; font-size:11.5px;" onclick="requestOwnerMode()">🔑 وضع صاحب المتجر</button>
     <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:11.5px;" onclick="switchToWorkerMode()">👷 وضع عامل</button>
+    <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:11.5px;" onclick="lockScreenQuick()">🔒 قفل سريع</button>
   </div>
 </header>
 
 <div class="fx-bar">
   <div class="fx-list" id="fxShortcutBar"></div>
-  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+  <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+    <label style="color:#fef08a; display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:11.5px;">
+      <input type="checkbox" id="soundAlertsCheck" checked onchange="toggleSoundAlerts()" /> تنبيه صوتي
+    </label>
     <button class="btn btn-gold" style="padding:4px 11px; font-size:11.5px;" onclick="showTab('currencies')">💱 العملات والحاسبة</button>
   </div>
 </div>
@@ -264,6 +282,7 @@
 
   <!-- 1. البيع والباركود -->
   <section id="pos" class="section active">
+    <div id="posLowStockBanner" class="low-stock-alert-bar"></div>
     <div class="grid-2">
       <div class="card">
         <h3>
@@ -394,7 +413,7 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>الصنف</th><th>النوع</th><th>المباع</th><th>سعر المبيع</th><th>الإجمالي</th><th>حذف</th></tr>
+              <tr><th>الصنف</th><th>النوع</th><th>المباع (تعديل سريع)</th><th>سعر المبيع</th><th>الإجمالي</th><th>حذف</th></tr>
             </thead>
             <tbody id="cartTableBody"></tbody>
           </table>
@@ -415,7 +434,7 @@
     </div>
 
     <div class="card">
-      <h3>📋 المبيعات والديون — تراجع وحذف مباشر وإعادة للمخزون بدون كلمة سر</h3>
+      <h3>📋 المبيعات والديون — تراجع وحذف مباشر وإعادة للمخزون</h3>
       <div class="table-wrap">
         <table>
           <thead>
@@ -430,10 +449,10 @@
     </div>
   </section>
 
-  <!-- 2. المؤجل والديون -->
+  <!-- 2. المؤجل والديون (متاح للعاملين والمالك) -->
   <section id="credit" class="section">
     <div class="card">
-      <h3>📒 البيع المؤجل والديون (بحث بالاسم + السعر وقت البيع أو وقت الجرد)</h3>
+      <h3>📒 البيع المؤجل والديون (بحث بالاسم + كشف مجمع + دفعة جزئية)</h3>
       <div class="form-row">
         <div class="form-group" style="flex:2;">
           <label>بحث عن الزبون بالاسم (يعرض الأصناف والمجموع بالدولار والليرة)</label>
@@ -449,13 +468,14 @@
       </div>
 
       <div id="debtSummaryTotals" style="margin-bottom:10px; font-size:13px; font-weight:700;"></div>
+      <div id="customerConsolidatedSummary" class="auto-row" style="display:none; margin-bottom:10px; font-size:12.5px;"></div>
 
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>التاريخ</th><th>الزبون</th><th>الأصناف المباعة</th>
-              <th>المجموع بالدولار (USD)</th><th>المجموع بالليرة (SYP)</th><th>تراجع / حذف</th>
+              <th>المجموع بالدولار (USD)</th><th>المجموع بالليرة (SYP)</th><th>دفعة / تراجع</th>
             </tr>
           </thead>
           <tbody id="debtsTableBody"></tbody>
@@ -466,6 +486,7 @@
 
   <!-- 3. المخزون وجرد الجملة والمشتريات -->
   <section id="stock" class="section">
+    <div id="stockLowStockBanner" class="low-stock-alert-bar"></div>
     <div class="card">
       <h3>
         <span>📥 إضافة مشتريات وجرد الجملة والمخزون</span>
@@ -535,7 +556,7 @@
     </div>
 
     <div class="card">
-      <h3>🧾 سجل المشتريات (تراجع وحذف مباشر بدون كلمة سر)</h3>
+      <h3>🧾 سجل المشتريات (تراجع وحذف مباشر)</h3>
       <div class="table-wrap">
         <table>
           <thead>
@@ -679,7 +700,7 @@
     </div>
   </section>
 
-  <!-- 6. الاستعادة والنسخ الكامل المحدّث للواتساب -->
+  <!-- 6. الاستعادة والنسخ -->
   <section id="recovery" class="section">
     <div class="grid-2">
       <div class="card">
@@ -728,19 +749,19 @@
       </div>
 
       <div class="card">
-        <h3>📊 إرسال النسخة الكاملة المجدولة بالتاريخ للواتساب وحفظ النسخ</h3>
+        <h3>📊 تصدير ملفات الإكسل القابلة للتحرير وإرسالها للواتساب</h3>
         <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:9px; font-size:12px; margin-bottom:10px;">
-          <div><strong>جدولة الإكسل بالتاريخ:</strong> جميع ملفات الإكسل (للThanks واتساب وحفظ النسخ) تُصدّر مجدولة بالتاريخ والوقت مع عمود التاريخ الصريح، والمجاميع بالدولار والليرة، والديون بالاسم والأصناف.</div>
+          <div><strong>ملفات إكسل مجدولة وقابلة للتحرير (.xlsx):</strong> عند الضغط على الزر يُنشأ ملف الإكسل ويُنزل إلى مجلد الملفات/التنزيلات مباشرة وتُفتح رسالة واتساب تلقائياً (أرفق الملف من مجلد التنزيلات داخل واتساب، أو استخدم المشاركة المباشرة إن دعمها جهازك).</div>
           <div id="pendingSyncQueueInfo" style="color:#0369a1; font-weight:700; margin-top:4px;">سجل الحركات المحلية: 0 حركة</div>
         </div>
 
         <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-          <button class="btn btn-gold" onclick="exportFullReportAndSendWhatsapp(true)">📲 إرسال النسخة الكاملة المجدولة للواتساب</button>
-          <button class="btn btn-sky" onclick="exportFullReportAndSendWhatsapp(false)">📥 حفظ النسخة الكاملة Excel مجدولة بالتاريخ</button>
+          <button class="btn btn-gold" onclick="exportFullReportAndSendWhatsapp(true)">📲 إنشاء Excel وتلقائياً فتح واتساب</button>
+          <button class="btn btn-sky" onclick="exportFullReportAndSendWhatsapp(false)">📥 إنشاء ملف Excel كامل مجدول (.xlsx)</button>
           <button class="btn btn-dark-sky" onclick="exportScheduledEditableExcel()">📑 تصدير ملف إكسل مجدول وقابل للتحرير</button>
-          <button class="btn btn-outline" onclick="exportDebtsOnlyExcel()">📒 تصدير الديون Excel</button>
-          <button class="btn btn-outline" onclick="exportStockOnlyExcel()">📦 تصدير المخزون Excel</button>
-          <button class="btn btn-dark-sky" onclick="sendBackupNow(false)">📤 تنزيل نسخة احتياطية مشفّرة</button>
+          <button class="btn btn-outline" onclick="exportDebtsOnlyExcel()">📒 تصدير الديون Excel (.xlsx)</button>
+          <button class="btn btn-outline" onclick="exportStockOnlyExcel()">📦 تصدير المخزون Excel (.xlsx)</button>
+          <button type="button" id="ownerEncryptedBackupBtn" data-owner-only="1" style="display:none;" class="btn btn-dark-sky" onclick="sendBackupNow(false)">📤 تنزيل نسخة احتياطية مشفّرة (للمالك)</button>
         </div>
 
         <div class="form-group" style="margin-bottom:8px;">
@@ -776,7 +797,7 @@
         </table>
       </div>
 
-      <h3>🛡️ متابعة المالك لسير العمل وإرسال رسالة تحذيرية</h3>
+      <h3>🛡️ متابعة المالك لسير العمل وصافي الربح التقديري</h3>
       <div id="ownerBusinessSummary" style="margin-bottom:12px; font-size:13px; background:#f0f9ff; padding:10px; border-radius:8px; border:1px solid #bae6fd;"></div>
 
       <div class="setup-block">
@@ -829,12 +850,12 @@
   <section id="guide" class="section">
     <div class="grid-2">
       <div class="card">
-        <h3>📘 دليل الاستخدام السريع للتاجر والمالك</h3>
+        <h3>📘 دليل الاستخدام وتشغيل التطبيق على أي جهاز أو بصيغة APK</h3>
         <ul class="guide-list">
-          <li><strong>البيع والباركود:</strong> امسح الباركود بالكاميرا أو اكتب الاسم؛ إذا كان الصنف موجوداً يظهر عدد/وزن المبيع للزبون ثم «إضافة للفاتورة». وإذا كان الصنف جديداً تملأ بياناته وتضغط «حفظ بالمخزون» ثم «إضافة ما تم بيعه للزبون»، وبعدها «إتمام البيع» أو «طباعة».</li>
-          <li><strong>المخزون والتنبيهات:</strong> ابحث عن أي صنف بالاسم أو الباركود، وفعّل خيار «منخفضة فقط» لمراقبة الكميات القليلة (&le; 5).</li>
-          <li><strong>جدول أخطاء العاملين باللون الأحمر:</strong> يظهر في سجل المالك جدول باللون الأحمر يوضح اسم العامل الذي أخطأ وماذا فعل بالضبط مع إمكانية التصفية والتصدير إلى Excel.</li>
-          <li><strong>إكسل مجدول بالتاريخ للواتساب والنسخ:</strong> تُصدّر تقارير الإكسل المجدولة بالتاريخ تلقائياً عند الإرسال للواتساب أو حفظ النسخ الكاملة.</li>
+          <li><strong>العمل بنفس الرابط على أي جهاز (PWA):</strong> افتح رابط التطبيق على أي هاتف أو جهاز لوحي أو حاسوب ثم اختر من قائمة المتصفح «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق» ليعمل كاختصار/تطبيق مستقل مع دعم التخزين المحلي.</li>
+          <li><strong>التشغيل كملف تثبيت APK على أندرويد:</strong> إذا أردت ملف <code>.apk</code> لتثبيته مباشرة على أجهزة أندرويد التي تدعم تثبيت الحزم، يمكنك تغليف هذا الملف ضمن مشروع <strong>Capacitor</strong> أو <strong>PWABuilder</strong> وتصدير حزمة <code>APK</code> موقّعة بنفس الرابط أو بوضع محلي.</li>
+          <li><strong>البيع المؤجل والديون للعاملين:</strong> يظل تبويب «2. المؤجل والديون» متاحاً للعاملين مع دعم الدفعات الجزئية وكشف الحساب المجمع، بينما تُحجب بيانات المالك وإيميل النسخ الاحتياطي والنسخ المشفّرة وصافي الربح عن العامل.</li>
+          <li><strong>تصدير الإكسل والواتساب:</strong> يُنشأ ملف <code>.xlsx</code> قابل للتحرير في مجلد الملفات ويُفتح واتساب تلقائياً (أو نافذة المشاركة إن دعمها الجهاز).</li>
         </ul>
       </div>
 
@@ -843,7 +864,7 @@
         <div class="form-row">
           <div class="form-group">
             <label>عنوان الميزة المعدّلة</label>
-            <input type="text" id="guideFeatureTitleInput" placeholder="مثال: بحث المخزون والطباعة وتصدير الأخطاء" />
+            <input type="text" id="guideFeatureTitleInput" placeholder="مثال: الدفعات الجزئية وصافي الربح وتعديل سلة البيع" />
           </div>
           <div class="form-group">
             <label>شرح التعديل وكيفية استخدامه</label>
@@ -877,12 +898,12 @@
     </h3>
 
     <button type="button" class="btn btn-gold menu-action-tile" onclick="closeSetupModal(); exportDailyWhatsappExcel();">
-      <span>📊 واتساب إكسل اليومي (مجدول بالتاريخ)</span>
+      <span>📊 إنشاء إكسل اليومي وتلقائياً فتح واتساب</span>
       <span>📲</span>
     </button>
 
     <button type="button" class="btn btn-sky menu-action-tile" onclick="closeSetupModal(); showTab('guide');">
-      <span>📘 التعليمات</span>
+      <span>📘 التعليمات ودليل APK / الشاشة الرئيسية</span>
       <span>📖</span>
     </button>
 
@@ -910,13 +931,13 @@
               <option value="owner">صاحب متجر (المالك)</option>
             </select>
           </div>
-          <div class="form-group">
+          <div class="form-group" id="setupOwnerPhoneGroup" data-owner-only="1" style="display:none;">
             <label>رقم هاتف المالك (للواتساب والتحذيرات)</label>
             <input type="tel" id="setupPhoneNumber" placeholder="مثال: 9639..." />
           </div>
         </div>
 
-        <div id="setupOwnerOnlyBlock" style="display:none;">
+        <div id="setupOwnerOnlyBlock" data-owner-only="1" style="display:none;">
           <div class="form-row">
             <div class="form-group"><label>اسم صاحب المتجر</label><input type="text" id="setupOwnerName" /></div>
             <div class="form-group"><label>إيميل ربط الجوال للمالك</label><input type="email" id="setupOwnerEmail" placeholder="owner@store.com" /></div>
@@ -955,9 +976,8 @@
 
       <div class="setup-block">
         <div class="setup-block-title">💾 3. الحفظ المحلي وملف الجوال</div>
-        <div class="form-row">
-          <div class="form-group"><label>إيميل النسخ الاحتياطي</label><input type="email" id="setupBackupEmail" /></div>
-          <div class="form-group"><label>اسم ملف الجوال المحلي</label><input type="text" id="setupMobileFile" /></div>
+        <div class="form-row" id="setupOwnerBackupFields" data-owner-only="1" style="display:none;">
+          <div class="form-group"><label>إيميل النسخ الاحتياطي (خاص بالمالك)</label><input type="email" id="setupBackupEmail" /></div>
           <div class="form-group">
             <label>النسخ الاحتياطي التلقائي عند حدوث خلل</label>
             <select id="setupAutoBackupOnError">
@@ -965,6 +985,9 @@
               <option value="no">يدوي فقط</option>
             </select>
           </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>اسم ملف الجوال المحلي</label><input type="text" id="setupMobileFile" /></div>
         </div>
       </div>
 
@@ -993,6 +1016,18 @@
       <button class="btn btn-outline" onclick="closeOwnerPassModal()">إلغاء</button>
       <button class="btn btn-gold" onclick="confirmOwnerPassModal()">تأكيد</button>
     </div>
+  </div>
+</div>
+
+<!-- نافذة القفل السريع للواجهة -->
+<div id="pinLockModal" class="modal-backdrop">
+  <div class="modal-card" style="max-width:420px; text-align:center;">
+    <h3 style="margin-top:0; color:#0369a1;">🔒 الواجهة مقفلة مؤقتاً</h3>
+    <p style="font-size:12.5px; color:var(--muted);">أدخل كلمة سر المالك لفك قفل الشاشة ومتابعة العمل.</p>
+    <div class="form-group" style="margin-bottom:10px;">
+      <input type="password" id="quickUnlockPassInput" placeholder="كلمة سر المالك" onkeydown="if(event.key==='Enter') unlockQuickScreen()" />
+    </div>
+    <button type="button" class="btn btn-sky" style="width:100%;" onclick="unlockQuickScreen()">🔓 فك القفل</button>
   </div>
 </div>
 
@@ -1027,6 +1062,7 @@
         name: 'تاجر برو',
         short_name: 'تاجر برو',
         start_url: './',
+        scope: './',
         display: 'standalone',
         background_color: '#0284c7',
         theme_color: '#0284c7',
@@ -1055,10 +1091,42 @@
     return new Date().toLocaleDateString('en-CA');
   }
 
+  function playToneBeep(type = 'success') {
+    if (!appState.soundAlertsEnabled) return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      if (type === 'error') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(240, ctx.currentTime);
+        gain.gain.setValueAtTime(0.06, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.18);
+      } else {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(740, ctx.currentTime);
+        gain.gain.setValueAtTime(0.05, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.09);
+      }
+    } catch (e) {}
+  }
+
+  function toggleSoundAlerts() {
+    const chk = document.getElementById('soundAlertsCheck');
+    appState.soundAlertsEnabled = Boolean(chk && chk.checked);
+    persistAll('تحديث إعداد التنبيه الصوتي');
+  }
+
   (function registerOfflineSupport() {
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       const swCode = `
-        const CACHE_NAME = 'tajer-pro-owner-worker-v18';
+        const CACHE_NAME = 'tajer-pro-owner-worker-v20';
         self.addEventListener('install', e => {
           e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./']).catch(() => {})));
           self.skipWaiting();
@@ -1147,7 +1215,7 @@
     const cipherB64 = btoa(String.fromCharCode(...new Uint8Array(cipherBuf)));
     const ivB64 = btoa(String.fromCharCode(...ivBytes));
     const mac = await sha256Hex(saltHex + ':' + ivB64 + ':' + cipherB64);
-    return { v: 18, alg: 'AES-GCM', saltHex, ivB64, cipherB64, mac };
+    return { v: 20, alg: 'AES-GCM', saltHex, ivB64, cipherB64, mac };
   }
 
   async function decryptPayload(envelope, secretPhrase) {
@@ -1179,6 +1247,7 @@
   const INITIAL_STATE = {
     mode: 'worker',
     language: 'ar',
+    soundAlertsEnabled: true,
     ownerPassHash: DEFAULT_OWNER_HASH,
     failedLoginCount: 0,
     loginLockUntil: 0,
@@ -1227,8 +1296,8 @@
     guideChangelog: [
       {
         date: '2026-12-16',
-        feature: 'تحسينات المخزون والطباعة وتصدير الأخطاء والتصفية',
-        details: 'إضافة البحث في المخزون وتنبيه الكميات المنخفضة، وطباعة الفواتير، وتصدير جدول الأخطاء الحمراء إلى Excel، وتصفية سجل الأخطاء.'
+        feature: 'الدفعات الجزئية وصافي الربح وتعديل الفاتورة ودعم PWA/APK',
+        details: 'إضافة الدفعات الجزئية وكشف الحساب المجمع للمؤجل، تعديل كميات الفاتورة مباشرة، التنبيه الصوتي ونفاد المخزون، صافي الربح للمالك فقط، ودعم التشغيل كاختصار/PWA أو APK.'
       }
     ],
     pendingAction: null
@@ -1246,7 +1315,7 @@
   }
 
   function getMerchantSecret() {
-    return 'TAJER-PRO-OWNER-WORKER-SHIELD';
+    return 'TAJER-PRO-OWNER-WORKER-SHIELD|' + (appState.ownerPassHash || DEFAULT_OWNER_HASH);
   }
 
   function recordRedWorkerError(workerName, errorTypeLabel, errorDetails) {
@@ -1322,7 +1391,7 @@
     };
     try {
       const encrypted = await encryptPayload(snapshot, getMerchantSecret());
-      localStorage.setItem('tajer_pro_owner_worker_enc_v18', JSON.stringify(encrypted));
+      localStorage.setItem('tajer_pro_owner_worker_enc_v20', JSON.stringify(encrypted));
       localStorage.setItem((appState.setup.mobileFile || 'tajer-pro-mobile-data.json') + '.enc', JSON.stringify(encrypted));
     } catch (e) {
       localStorage.setItem('tajer_pro_owner_worker_fallback', JSON.stringify(appState));
@@ -1331,11 +1400,21 @@
   }
 
   async function loadEncryptedStateOnBoot() {
-    const rawEnc = localStorage.getItem('tajer_pro_owner_worker_enc_v18') || localStorage.getItem('tajer_pro_owner_worker_enc_v17') || localStorage.getItem('tajer_pro_owner_worker_enc_v16');
-    if (rawEnc) {
+    const keys = [
+      'tajer_pro_owner_worker_enc_v20',
+      'tajer_pro_owner_worker_enc_v19',
+      'tajer_pro_owner_worker_enc_v18',
+      'tajer_pro_owner_worker_enc_v17'
+    ];
+    for (const k of keys) {
+      const rawEnc = localStorage.getItem(k);
+      if (!rawEnc) continue;
       try {
         const env = JSON.parse(rawEnc);
-        const decoded = await decryptPayload(env, getMerchantSecret());
+        const secret = k === 'tajer_pro_owner_worker_enc_v20'
+          ? getMerchantSecret()
+          : 'TAJER-PRO-OWNER-WORKER-SHIELD';
+        const decoded = await decryptPayload(env, secret);
         if (decoded && decoded.data) {
           appState = { ...INITIAL_STATE, ...decoded.data };
           return;
@@ -1356,6 +1435,23 @@
     }
     if (qInfo) {
       qInfo.textContent = `سجل الحركات المحلية المحفوظة: ${appState.localActivityCount || 0} حركة`;
+    }
+  }
+
+  function lockScreenQuick() {
+    document.getElementById('quickUnlockPassInput').value = '';
+    document.getElementById('pinLockModal').classList.add('open');
+    document.getElementById('quickUnlockPassInput').focus();
+  }
+
+  async function unlockQuickScreen() {
+    const pass = document.getElementById('quickUnlockPassInput').value;
+    const hash = await sha256Hex(pass);
+    if (hash === appState.ownerPassHash || pass === (appState.workerAccessCode || 'WRK-1234')) {
+      document.getElementById('pinLockModal').classList.remove('open');
+      lastActivityTs = Date.now();
+    } else {
+      alert('كلمة السر غير صحيحة.');
     }
   }
 
@@ -1385,6 +1481,7 @@
   window.addEventListener('offline', () => updateNetworkStatusUI());
 
   function triggerOwnerErrorWarning(errMessage, category = null, workerNameOverride = null) {
+    playToneBeep('error');
     const cleanErr = sanitizeText(errMessage || 'خطأ غير متوقع', 180);
     const cat = category || document.getElementById('ownerErrorCategorySelect')?.value || appState.ownerErrorCategory || 'worker_error';
     const workerName = sanitizeText(
@@ -1484,6 +1581,9 @@
   }
 
   function exportWorkerErrorsExcel() {
+    if (appState.mode !== 'owner') {
+      return requestOwnerMode(() => exportWorkerErrorsExcel());
+    }
     const todayIso = getTodayIsoDate();
     const rows = (appState.workerErrorAlerts || []).map(err => ({
       'التاريخ (YYYY-MM-DD)': err.isoDate || todayIso,
@@ -1557,7 +1657,7 @@
     document.getElementById('advancedSettingsArrow').textContent = '▼';
 
     document.getElementById('setupAccountType').value = appState.mode === 'owner' ? 'owner' : 'worker';
-    document.getElementById('setupPhoneNumber').value = appState.setup.phoneNumber || '';
+    document.getElementById('setupPhoneNumber').value = appState.mode === 'owner' ? (appState.setup.phoneNumber || '') : '';
     document.getElementById('setupOwnerName').value = appState.setup.ownerName || 'صاحب المتجر';
     document.getElementById('setupOwnerEmail').value = appState.setup.ownerEmail || '';
     document.getElementById('setupPasswordInput').value = '';
@@ -1568,7 +1668,7 @@
     document.getElementById('workerInternalEmailBadge').textContent =
       (appState.setup.workerEmail ? appState.setup.workerEmail : 'إيميل العامل') + ' — مقيد داخل البرنامج (لا يُزامن خارجه)';
 
-    document.getElementById('setupBackupEmail').value = appState.setup.backupEmail || '';
+    document.getElementById('setupBackupEmail').value = appState.mode === 'owner' ? (appState.setup.backupEmail || '') : '';
     document.getElementById('setupMobileFile').value = appState.setup.mobileFile || 'tajer-pro-mobile-data.json';
     document.getElementById('setupAutoBackupOnError').value = appState.setup.autoBackupOnError || 'yes';
 
@@ -1581,13 +1681,17 @@
   }
 
   function renderSetupRoleFields() {
+    const isOwner = appState.mode === 'owner';
     const t = document.getElementById('setupAccountType').value;
-    document.getElementById('setupOwnerOnlyBlock').style.display = (t === 'owner' && appState.mode === 'owner') ? 'block' : 'none';
-    if (t === 'owner' && appState.mode !== 'owner') {
+    if (t === 'owner' && !isOwner) {
       document.getElementById('setupAccountType').value = 'worker';
       closeSetupModal();
       requestOwnerMode();
+      return;
     }
+    document.getElementById('setupOwnerOnlyBlock').style.display = isOwner ? 'block' : 'none';
+    document.getElementById('setupOwnerPhoneGroup').style.display = isOwner ? 'flex' : 'none';
+    document.getElementById('setupOwnerBackupFields').style.display = isOwner ? 'flex' : 'none';
   }
 
   function requestOwnerMode(onSuccess = null) {
@@ -1625,6 +1729,7 @@
       appState.loginLockUntil = 0;
       appState.mode = 'owner';
       lastActivityTs = Date.now();
+      playToneBeep('success');
       logOwnerEvent('دخول وضع صاحب المتجر', 'تم التحقق بكلمة السر بنجاح', appState.setup.ownerName);
       closeOwnerPassModal();
       renderAll();
@@ -1703,7 +1808,7 @@
     if (ch === 'email') {
       const email = sanitizeText(document.getElementById('recoveryEmailInput').value || appState.setup.ownerEmail || appState.setup.backupEmail, 120);
       if (!email) return alert('أدخل الإيميل أولاً.');
-      appState.setup.backupEmail = email;
+      if (appState.mode === 'owner') appState.setup.backupEmail = email;
       persistAll('إرسال رمز استعادة البيانات إلى الإيميل');
       banner.textContent = `تم إنشاء رمز تحقق آمن (${otp}) صالح لمدة 5 دقائق للإيميل: ${email}. أرسله وأدخل الرمز بالأسفل.`;
       const subject = encodeURIComponent('رمز استعادة بيانات تاجر برو');
@@ -1713,7 +1818,7 @@
       const phoneRaw = sanitizeText(document.getElementById('recoveryPhoneInput').value || appState.setup.phoneNumber, 30);
       const phone = phoneRaw.replace(/[^\d]/g, '');
       if (!phone) return alert('أدخل رقم الهاتف المسجّل أولاً.');
-      appState.setup.phoneNumber = phoneRaw;
+      if (appState.mode === 'owner') appState.setup.phoneNumber = phoneRaw;
       persistAll('إرسال رمز استعادة البيانات عبر واتساب');
       banner.textContent = `تم إنشاء رمز تحقق آمن (${otp}) صالح لمدة 5 دقائق للرقم: ${phoneRaw}. أرسله عبر واتساب وأدخل الرمز بالأسفل.`;
       const msg = encodeURIComponent(`رمز التحقق الآمن لاستعادة بيانات متجرك في تاجر برو: ${otp} (صالح لـ 5 دقائق).`);
@@ -1742,34 +1847,43 @@
   }
 
   async function restoreFromLocalSnapshot() {
-    const rawEnc = localStorage.getItem('tajer_pro_owner_worker_enc_v18') || localStorage.getItem('tajer_pro_owner_worker_enc_v17') || localStorage.getItem((appState.setup.mobileFile || 'tajer-pro-mobile-data.json') + '.enc');
-    if (!rawEnc) return alert('لا توجد نسخة مشفّرة محفوظة على هذا الجهاز.');
-    try {
-      const env = JSON.parse(rawEnc);
-      const parsed = await decryptPayload(env, getMerchantSecret());
-      if (parsed && parsed.data) {
-        appState = { ...INITIAL_STATE, ...parsed.data };
-        applyBrandLogo();
-        applyLanguage(appState.language || 'ar');
-        await persistAll('استعادة البيانات من النسخة المشفّرة');
-        populateCurrencySelects();
-        renderAll();
-        alert('تمت استعادة كافة بيانات المتجر بنجاح بعد التحقق من سلامتها.');
-      }
-    } catch (e) {
-      alert('تعذر فك تشفير النسخة أو تم اكتشاف تلاعب بالملف.');
+    const candidates = [
+      { key: 'tajer_pro_owner_worker_enc_v20', secret: getMerchantSecret() },
+      { key: 'tajer_pro_owner_worker_enc_v19', secret: 'TAJER-PRO-OWNER-WORKER-SHIELD' },
+      { key: 'tajer_pro_owner_worker_enc_v18', secret: 'TAJER-PRO-OWNER-WORKER-SHIELD' }
+    ];
+    for (const c of candidates) {
+      const rawEnc = localStorage.getItem(c.key);
+      if (!rawEnc) continue;
+      try {
+        const env = JSON.parse(rawEnc);
+        const parsed = await decryptPayload(env, c.secret);
+        if (parsed && parsed.data) {
+          appState = { ...INITIAL_STATE, ...parsed.data };
+          applyBrandLogo();
+          applyLanguage(appState.language || 'ar');
+          await persistAll('استعادة البيانات من النسخة المشفّرة');
+          populateCurrencySelects();
+          renderAll();
+          alert('تمت استعادة كافة بيانات المتجر بنجاح بعد التحقق من سلامتها.');
+          return;
+        }
+      } catch (e) {}
     }
+    alert('لا توجد نسخة مشفّرة صالحة محفوظة على هذا الجهاز.');
   }
 
   async function saveSetupModal() {
-    const phoneVal = sanitizeText(document.getElementById('setupPhoneNumber').value, 30);
     appState.language = document.getElementById('setupLanguageSelect').value;
-    if (phoneVal) appState.setup.phoneNumber = phoneVal;
 
     if (appState.mode === 'owner') {
+      const phoneVal = sanitizeText(document.getElementById('setupPhoneNumber').value, 30);
+      if (phoneVal) appState.setup.phoneNumber = phoneVal;
       const newOwnerName = sanitizeText(document.getElementById('setupOwnerName').value, 80);
       if (newOwnerName) appState.setup.ownerName = newOwnerName;
       appState.setup.ownerEmail = sanitizeText(document.getElementById('setupOwnerEmail').value, 120);
+      appState.setup.backupEmail = sanitizeText(document.getElementById('setupBackupEmail').value, 120);
+      appState.setup.autoBackupOnError = document.getElementById('setupAutoBackupOnError').value;
       const newPass = document.getElementById('setupPasswordInput').value.trim();
       if (newPass) {
         appState.ownerPassHash = await sha256Hex(newPass);
@@ -1780,9 +1894,7 @@
 
     appState.setup.workerEmail = sanitizeText(document.getElementById('setupWorkerEmail').value, 120);
     appState.setup.workerEmailPass = document.getElementById('setupWorkerEmailPass').value;
-    appState.setup.backupEmail = sanitizeText(document.getElementById('setupBackupEmail').value, 120);
     appState.setup.mobileFile = sanitizeText(document.getElementById('setupMobileFile').value, 120) || 'tajer-pro-mobile-data.json';
-    appState.setup.autoBackupOnError = document.getElementById('setupAutoBackupOnError').value;
 
     applyLanguage(appState.language);
     await persistAll('حفظ إعدادات الضبط');
@@ -1791,10 +1903,15 @@
   }
 
   function renderRecoveryInputs() {
+    const isOwner = appState.mode === 'owner';
     const emailEl = document.getElementById('recoveryEmailInput');
     const phoneEl = document.getElementById('recoveryPhoneInput');
-    if (emailEl && !emailEl.value) emailEl.value = appState.setup.ownerEmail || appState.setup.backupEmail || '';
-    if (phoneEl && !phoneEl.value) phoneEl.value = appState.setup.phoneNumber || '';
+    if (emailEl && !emailEl.value) {
+      emailEl.value = isOwner ? (appState.setup.ownerEmail || appState.setup.backupEmail || '') : '';
+    }
+    if (phoneEl && !phoneEl.value) {
+      phoneEl.value = isOwner ? (appState.setup.phoneNumber || '') : '';
+    }
   }
 
   async function toggleScanner(mode) {
@@ -1813,6 +1930,7 @@
         { facingMode: 'environment' },
         { fps: 10, qrbox: { width: 240, height: 140 } },
         (code) => {
+          playToneBeep('success');
           const cleanCode = sanitizeText(code, 60);
           if (mode === 'pos') {
             document.getElementById('barcodeInput').value = cleanCode;
@@ -1865,6 +1983,7 @@
 
     const found = findProductByQuery(q);
     if (found) {
+      playToneBeep('success');
       activeExistingProduct = found;
       newCard.style.display = 'none';
       existingCard.style.display = 'block';
@@ -1937,6 +2056,7 @@
       appState.products.push(prod);
     }
 
+    playToneBeep('success');
     lastSavedNewProduct = prod;
     document.getElementById('newItemSavedBadge').textContent = `✅ تم حفظ "${name}" بالمخزون (${roundTwo(stockQty)})`;
     document.getElementById('sellSavedNewItemRow').style.display = 'flex';
@@ -1957,6 +2077,8 @@
         'worker_error',
         appState.ownerErrorWorkerName || 'عامل البيع'
       );
+    } else {
+      playToneBeep('success');
     }
 
     const invCurr = document.getElementById('saleCurrencySelect').value || 'USD';
@@ -1988,6 +2110,8 @@
         'worker_error',
         appState.ownerErrorWorkerName || 'عامل البيع'
       );
+    } else {
+      playToneBeep('success');
     }
 
     const invCurr = document.getElementById('saleCurrencySelect').value || 'USD';
@@ -2006,6 +2130,18 @@
     document.getElementById('barcodeInput').value = '';
     document.getElementById('existingItemCard').style.display = 'none';
     activeExistingProduct = null;
+    renderCart();
+  }
+
+  function adjustCartQty(idx, deltaOrExact, isExact = false) {
+    const item = appState.cart[idx];
+    if (!item) return;
+    const nextQty = isExact ? parseFloat(deltaOrExact) : roundTwo(Number(item.qty || 0) + Number(deltaOrExact));
+    if (!nextQty || nextQty <= 0) {
+      appState.cart.splice(idx, 1);
+    } else {
+      item.qty = roundTwo(nextQty);
+    }
     renderCart();
   }
 
@@ -2075,7 +2211,13 @@
       return `<tr>
         <td><strong>${sanitizeText(item.name)}</strong></td>
         <td>${item.unit === 'weight' ? 'وزن (كغ)' : 'قطعة'}</td>
-        <td>${roundTwo(item.qty)}</td>
+        <td>
+          <div class="qty-ctrl">
+            <button type="button" class="qty-btn" onclick="adjustCartQty(${idx}, -1)">-</button>
+            <input type="number" class="qty-inline-input" step="0.01" min="0.01" value="${roundTwo(item.qty)}" onchange="adjustCartQty(${idx}, this.value, true)" />
+            <button type="button" class="qty-btn" onclick="adjustCartQty(${idx}, 1)">+</button>
+          </div>
+        </td>
         <td>${formatMoney(item.sellPrice, curr)}</td>
         <td><strong>${formatMoney(sub, curr)}</strong></td>
         <td><button class="btn btn-danger" style="padding:2px 7px;" onclick="appState.cart.splice(${idx},1); renderCart();">✕</button></td>
@@ -2151,6 +2293,7 @@
     appState.sales.unshift(record);
     if (saleType === 'credit') appState.creditSales.unshift(record);
 
+    playToneBeep('success');
     logOwnerEvent(
       saleType === 'credit' ? 'تسجيل بيع مؤجل' : 'تسجيل بيع كاش',
       `الزبون: ${record.customer} — المجموع: $${totalUsd.toFixed(2)} (${totalSyp.toLocaleString()} ل.س)`
@@ -2195,6 +2338,38 @@
     `).join('');
   }
 
+  function recordPartialDebtPayment(idx) {
+    const d = appState.creditSales[idx];
+    if (!d) return;
+    const rawPay = prompt(`تسجيل دفعة جزئية للزبون (${d.customer}) — الدين الحالي: $${roundTwo(d.totalUsd || 0).toFixed(2)} (${Math.round(d.totalSyp || 0).toLocaleString()} ل.س)\nأدخل مبلغ الدفعة بعملة الفاتورة (${d.curr || 'USD'}):`);
+    if (rawPay === null) return;
+    const payAmt = parseFloat(rawPay);
+    if (!payAmt || payAmt <= 0) return alert('أدخل مبلغاً صحيحاً أكبر من الصفر.');
+
+    const curr = d.curr || 'USD';
+    const payUsd = convertAmount(payAmt, curr, 'USD', 'sell');
+    const paySyp = convertAmount(payAmt, curr, 'SYP', 'sell');
+
+    d.total = Math.max(0, roundTwo((d.total || 0) - payAmt));
+    d.totalUsd = Math.max(0, roundTwo((d.totalUsd || 0) - payUsd));
+    d.totalSyp = Math.max(0, Math.round((d.totalSyp || 0) - paySyp));
+
+    const linkedSale = appState.sales.find(s => s.id === d.id);
+    if (linkedSale) {
+      linkedSale.total = d.total;
+      linkedSale.totalUsd = d.totalUsd;
+      linkedSale.totalSyp = d.totalSyp;
+    }
+
+    if (d.totalUsd <= 0.01 && d.totalSyp <= 1) {
+      appState.creditSales.splice(idx, 1);
+    }
+
+    logOwnerEvent('تسجيل دفعة جزئية على دين', `الزبون: ${d.customer} — المدفوع: $${payUsd.toFixed(2)} (${paySyp.toLocaleString()} ل.س)`);
+    persistAll('تسجيل دفعة جزئية على دين مؤجل');
+    renderAll();
+  }
+
   function renderDebts() {
     const query = sanitizeText(document.getElementById('debtSearchName').value, 100).toLowerCase();
     const mode = document.getElementById('debtCalcMode').value;
@@ -2217,21 +2392,34 @@
         return `${sanitizeText(it.name)} (${roundTwo(it.qty)} ${it.unit === 'weight' ? 'كغ' : 'قطعة'})`;
       }).join('، ');
 
-      sumUsd += rowUsd;
-      sumSyp += rowSyp;
+      const displayUsd = mode === 'sale_time' && typeof d.totalUsd === 'number' ? d.totalUsd : rowUsd;
+      const displaySyp = mode === 'sale_time' && typeof d.totalSyp === 'number' ? d.totalSyp : rowSyp;
+      sumUsd += displayUsd;
+      sumSyp += displaySyp;
 
       return `<tr>
         <td>${sanitizeText(d.date)}</td>
         <td><strong>${sanitizeText(d.customer)}</strong></td>
         <td>${itemsText}</td>
-        <td class="usd">${formatMoney(rowUsd, 'USD')}</td>
-        <td class="syp">${formatMoney(rowSyp, 'SYP')}</td>
-        <td><button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="deleteDebtDirect(${idx})">↩️ تراجع / حذف</button></td>
+        <td class="usd">${formatMoney(displayUsd, 'USD')}</td>
+        <td class="syp">${formatMoney(displaySyp, 'SYP')}</td>
+        <td style="display:flex; gap:4px; flex-wrap:wrap;">
+          <button class="btn btn-sky" style="padding:3px 7px; font-size:11px;" onclick="recordPartialDebtPayment(${idx})">💵 دفعة</button>
+          <button class="btn btn-danger" style="padding:3px 7px; font-size:11px;" onclick="deleteDebtDirect(${idx})">↩️ حذف</button>
+        </td>
       </tr>`;
     }).join('');
 
     document.getElementById('debtSummaryTotals').innerHTML =
       `إجمالي حسابات المؤجل الظاهرة: <span class="usd">${formatMoney(sumUsd, 'USD')}</span> — <span class="syp">${formatMoney(sumSyp, 'SYP')}</span>`;
+
+    const summaryBox = document.getElementById('customerConsolidatedSummary');
+    if (query && filtered.length) {
+      summaryBox.style.display = 'block';
+      summaryBox.innerHTML = `كشف مجمع للبحث «${sanitizeText(document.getElementById('debtSearchName').value)}»: عدد السجلات (${filtered.length}) — الإجمالي: <span class="usd">${formatMoney(sumUsd, 'USD')}</span> | <span class="syp">${formatMoney(sumSyp, 'SYP')}</span>`;
+    } else {
+      summaryBox.style.display = 'none';
+    }
   }
 
   function deleteDebtDirect(idx) {
@@ -2282,6 +2470,7 @@
       totalBuy: roundTwo(qty * buyPrice), isWholesale
     });
 
+    playToneBeep('success');
     logOwnerEvent('إضافة مشتريات للمخزون', `الصنف: ${name} (${roundTwo(qty)}) — شراء: ${buyPrice} ${curr}`);
     document.getElementById('purCode').value = '';
     document.getElementById('purName').value = '';
@@ -2311,7 +2500,21 @@
     renderStock();
   }
 
+  function renderLowStockAlerts() {
+    const lowItems = appState.products.filter(p => Number(p.qty || 0) <= 5);
+    const text = lowItems.length
+      ? `⚠️ أصناف قريبة من النفاد (≤ 5): ${lowItems.map(p => `${sanitizeText(p.name)} (${roundTwo(p.qty)})`).join('، ')}`
+      : '';
+    ['posLowStockBanner', 'stockLowStockBanner'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.style.display = lowItems.length ? 'block' : 'none';
+      el.textContent = text;
+    });
+  }
+
   function renderStock() {
+    renderLowStockAlerts();
     const q = sanitizeText(document.getElementById('stockSearchInput')?.value || '', 100).toLowerCase();
     const lowOnly = Boolean(document.getElementById('lowStockOnlyCheck')?.checked);
 
@@ -2393,6 +2596,7 @@
     const curr = document.getElementById('expCurrInput').value;
     if (!type || !amount) return alert('أدخل نوع النفقة والمبلغ.');
     appState.expenses.unshift({ isoDate: getTodayIsoDate(), date: new Date().toLocaleString('ar-SY'), type, amount: roundTwo(amount), curr, autoStock: true });
+    playToneBeep('success');
     logOwnerEvent('تسجيل نفقة', `${type}: ${amount} ${curr}`);
     document.getElementById('expTypeInput').value = '';
     document.getElementById('expAmountInput').value = '';
@@ -2644,6 +2848,25 @@
     return combined.sort((a, b) => String(a['التاريخ (YYYY-MM-DD)']).localeCompare(String(b['التاريخ (YYYY-MM-DD)'])));
   }
 
+  async function writeWorkbookAndTryShare(wb, fileName, whatsappText = null) {
+    XLSX.writeFile(wb, fileName);
+    try {
+      const wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const fileObj = new File([wbOut], fileName, {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+        await navigator.share({ title: fileName, files: [fileObj] });
+        return;
+      }
+    } catch (e) {}
+
+    if (whatsappText) {
+      const phone = (appState.setup.phoneNumber || '').replace(/[^\d]/g, '');
+      window.open(phone ? `https://wa.me/${phone}?text=${whatsappText}` : `https://wa.me/?text=${whatsappText}`, '_blank');
+    }
+  }
+
   function exportScheduledEditableExcel() {
     const todayIso = getTodayIsoDate();
     const scheduledRows = buildDatedScheduleRows();
@@ -2659,7 +2882,7 @@
       'سعر الجملة (USD)': 0,
       'سعر الجملة (SYP)': 0
     }]), 'جدول_مجدول_بالتاريخ');
-    XLSX.writeFile(wb, `TajerPro_Scheduled_Dated_${todayIso}.xlsx`);
+    writeWorkbookAndTryShare(wb, `TajerPro_Scheduled_Dated_${todayIso}.xlsx`);
     logOwnerEvent('تصدير ملف إكسل مجدول بالتاريخ', `التاريخ: ${todayIso}`);
     persistAll('تصدير ملف إكسل مجدول بالتاريخ');
   }
@@ -2678,7 +2901,7 @@
       }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'الديون_مجدولة_بالتاريخ');
-    XLSX.writeFile(wb, `TajerPro_Debts_Dated_${todayIso}.xlsx`);
+    writeWorkbookAndTryShare(wb, `TajerPro_Debts_Dated_${todayIso}.xlsx`);
     persistAll('تصدير ملف إكسل مجدول بالتاريخ للديون');
   }
 
@@ -2699,12 +2922,13 @@
     }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'المخزون_مجدول_بالتاريخ');
-    XLSX.writeFile(wb, `TajerPro_Stock_Dated_${todayIso}.xlsx`);
+    writeWorkbookAndTryShare(wb, `TajerPro_Stock_Dated_${todayIso}.xlsx`);
     persistAll('تصدير ملف إكسل مجدول بالتاريخ للمخزون');
   }
 
   function exportDailyWhatsappExcel() {
     const todayIso = getTodayIsoDate();
+    const fileName = `TajerPro_Daily_Dated_${todayIso}.xlsx`;
     const dailySales = appState.sales.filter(s => (s.isoDate || (s.date || '').slice(0, 10)) === todayIso);
     const dailyDebts = appState.creditSales.filter(d => (d.isoDate || (d.date || '').slice(0, 10)) === todayIso);
 
@@ -2752,21 +2976,21 @@
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summarySheet), 'ملخص_مجدول_بالتاريخ');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dailySalesRows), 'مبيعات_اليوم_مجدولة');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dailyDebtsRows), 'ديون_اليوم_مجدولة');
-    XLSX.writeFile(wb, `TajerPro_Daily_Dated_${todayIso}.xlsx`);
-    persistAll('تصدير واتساب إكسل اليومي المجدول بالتاريخ');
 
-    const phone = (appState.setup.phoneNumber || '').replace(/[^\d]/g, '');
     const msg = encodeURIComponent(
       `واتساب إكسل اليومي المجدول بالتاريخ (${todayIso}):\n` +
+      `الملف الجاهز في مجلد الملفات/التنزيلات: ${fileName}\n` +
       `مبيعات اليوم: $${roundTwo(sumSellUsd).toFixed(2)} (${Math.round(sumSellSyp).toLocaleString()} ل.س)\n` +
       `جملة المباع اليوم: $${roundTwo(sumWholesaleUsd).toFixed(2)} (${Math.round(sumWholesaleSyp).toLocaleString()} ل.س)\n` +
-      `تم حفظ ملف Excel المجدول بالتاريخ.`
+      `يرجى إرفاق ملف Excel من مجلد التنزيلات في هذه المحادثة.`
     );
-    window.open(phone ? `https://wa.me/${phone}?text=${msg}` : `https://wa.me/?text=${msg}`, '_blank');
+    writeWorkbookAndTryShare(wb, fileName, msg);
+    persistAll('إنشاء ملف إكسل اليومي القابل للتحرير وفتح واتساب');
   }
 
   function exportFullReportAndSendWhatsapp(openWhatsapp) {
     const todayIso = getTodayIsoDate();
+    const fileName = `TajerPro_Full_Dated_${todayIso}.xlsx`;
     const datedSchedule = buildDatedScheduleRows();
 
     let totalSellUsd = 0, totalSellSyp = 0, totalWholesaleSoldUsd = 0, totalWholesaleSoldSyp = 0;
@@ -2817,22 +3041,23 @@
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.products), 'المخزون');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.purchases), 'المشتريات');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.expenses), 'النفقات');
-    XLSX.writeFile(wb, `TajerPro_Full_Dated_${todayIso}.xlsx`);
-    sendBackupNow(false);
 
-    if (openWhatsapp) {
-      const phone = (appState.setup.phoneNumber || '').replace(/[^\d]/g, '');
-      const msg = encodeURIComponent(
-        `النسخة الكاملة المجدولة بالتاريخ — تاجر برو (${todayIso}):\n` +
-        `مجموع سعر المبيعات: $${roundTwo(totalSellUsd).toFixed(2)} (${Math.round(totalSellSyp).toLocaleString()} ل.س)\n` +
-        `مجموع سعر الجملة لما قد بيع: $${roundTwo(totalWholesaleSoldUsd).toFixed(2)} (${Math.round(totalWholesaleSoldSyp).toLocaleString()} ل.س)\n` +
-        `الديون بالاسم والأصناف: ${appState.creditSales.length} سجل | المبيعات: ${appState.sales.length} سجل.`
-      );
-      window.open(phone ? `https://wa.me/${phone}?text=${msg}` : `https://wa.me/?text=${msg}`, '_blank');
-    }
+    const msg = openWhatsapp ? encodeURIComponent(
+      `النسخة الكاملة المجدولة بالتاريخ — تاجر برو (${todayIso}):\n` +
+      `الملف الجاهز في مجلد الملفات/التنزيلات: ${fileName}\n` +
+      `مجموع سعر المبيعات: $${roundTwo(totalSellUsd).toFixed(2)} (${Math.round(totalSellSyp).toLocaleString()} ل.س)\n` +
+      `مجموع سعر الجملة لما قد بيع: $${roundTwo(totalWholesaleSoldUsd).toFixed(2)} (${Math.round(totalWholesaleSoldSyp).toLocaleString()} ل.س)\n` +
+      `الديون بالاسم والأصناف: ${appState.creditSales.length} سجل | المبيعات: ${appState.sales.length} سجل.\n` +
+      `يرجى إرفاق ملف Excel من مجلد التنزيلات في هذه المحادثة.`
+    ) : null;
+
+    writeWorkbookAndTryShare(wb, fileName, msg);
   }
 
   async function sendBackupNow(isAutoError) {
+    if (!isAutoError && appState.mode !== 'owner') {
+      return requestOwnerMode(() => sendBackupNow(false));
+    }
     const todayIso = getTodayIsoDate();
     const rawSnapshot = {
       exportedAt: new Date().toISOString(),
@@ -2863,7 +3088,11 @@
         const parsed = JSON.parse(reader.result);
         let restored = null;
         if (parsed && parsed.cipherB64) {
-          restored = await decryptPayload(parsed, getMerchantSecret());
+          try {
+            restored = await decryptPayload(parsed, getMerchantSecret());
+          } catch (e1) {
+            restored = await decryptPayload(parsed, 'TAJER-PRO-OWNER-WORKER-SHIELD');
+          }
         } else {
           restored = parsed;
         }
@@ -2922,11 +3151,19 @@
 
     const salesUsd = appState.sales.reduce((s, x) => s + (x.totalUsd || 0), 0);
     const salesSyp = appState.sales.reduce((s, x) => s + (x.totalSyp || 0), 0);
+    const wholesaleSoldUsd = appState.sales.reduce((s, x) => s + (x.wholesaleTotalUsd || 0), 0);
+    const wholesaleSoldSyp = appState.sales.reduce((s, x) => s + (x.wholesaleTotalSyp || 0), 0);
+    const expUsd = appState.expenses.reduce((s, e) => s + convertAmount(e.amount, e.curr, 'USD', 'sell'), 0);
+    const expSyp = appState.expenses.reduce((s, e) => s + convertAmount(e.amount, e.curr, 'SYP', 'sell'), 0);
+    const netProfitUsd = roundTwo(salesUsd - wholesaleSoldUsd - expUsd);
+    const netProfitSyp = Math.round(salesSyp - wholesaleSoldSyp - expSyp);
+
     const debtsUsd = appState.creditSales.reduce((s, x) => s + (x.totalUsd || 0), 0);
     const debtsSyp = appState.creditSales.reduce((s, x) => s + (x.totalSyp || 0), 0);
 
     document.getElementById('ownerBusinessSummary').innerHTML = `
       <div>إجمالي المبيعات: <span class="usd">${formatMoney(salesUsd, 'USD')}</span> | <span class="syp">${formatMoney(salesSyp, 'SYP')}</span></div>
+      <div>صافي الربح التقديري للمالك (بعد الجملة والنفقات): <span class="usd">${formatMoney(netProfitUsd, 'USD')}</span> | <span class="syp">${formatMoney(netProfitSyp, 'SYP')}</span></div>
       <div>إجمالي المؤجل/الديون: <span class="usd">${formatMoney(debtsUsd, 'USD')}</span> | <span class="syp">${formatMoney(debtsSyp, 'SYP')}</span></div>
       <div>رمز دخول العاملين المولّد تلقائياً: <strong>${sanitizeText(appState.workerAccessCode || 'WRK-1234')}</strong></div>
       <div>عدد الاقتراحات المسجلة للتطوير: <strong>${(appState.suggestions || []).length}</strong></div>
@@ -2971,7 +3208,13 @@
     document.getElementById('activeModeLabel').textContent = isOwner
       ? `الوضع الحالي: صاحب المتجر (${sanitizeText(appState.setup.ownerName || 'المالك')})`
       : 'الوضع الحالي: عامل';
+    const soundChk = document.getElementById('soundAlertsCheck');
+    if (soundChk) soundChk.checked = appState.soundAlertsEnabled !== false;
+
     document.querySelectorAll('[data-tab-owner="1"]').forEach(el => {
+      el.style.display = isOwner ? '' : 'none';
+    });
+    document.querySelectorAll('[data-owner-only="1"]').forEach(el => {
       el.style.display = isOwner ? '' : 'none';
     });
     updateNetworkStatusUI();
