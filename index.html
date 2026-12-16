@@ -1,36 +1,3 @@
-تم تطبيق الخيار الأفضل والأأمن عملياً داخل الكود وتجهيز أوامر حماية قاعدة البيانات في Supabase معاً:
-1. ما تم تطويره في الكود البرمجي:
- * تشفير رابط ومفتاح Supabase بالكامل داخل الكود (VAULT_SEALED_BUNDLE): تم إزالة الرابط ([https://bdootiwkmrodooolgptr.supabase.co](https://bdootiwkmrodooolgptr.supabase.co)) ومفتاح anon كنصوص صريحة من الكود، وتخزينهما كحزمة مشفّرة ومحميّة بتوقيع سلامة (SHA-256) تُفكّ تلقائياً في الذاكرة فقط عند دخول المالك (unsealVaultCredentials).
- * عزل وحذف تام في نسخة العامل: في وضع العامل (worker) أو عند تفعيل نسخة العامل عبر الشيفرا وكاميرا QR، لا يتم فك تشفير بيانات الخزنة مطلقاً وتُمسح نهائياً من جهاز العامل.
- * إرسال بيانات الخزنة مشفّرة (AES-GCM): عند المزامنة مع جدول vault_sync_snapshots في Supabase، يتم تشفير لقطة البيانات (snapshot) بتشفير AES-GCM 256-bit قبل إرسالها حتى لا تُحفظ كنص مكشوف على السحابة.
-2. خطوة الأمان الأساسية في لوحة تحكم Supabase (SQL Editor):
-لتفعيل الحماية الحقيقية على مستوى قاعدة البيانات (RLS)، انسخ هذا الأمر والصقه في SQL Editor داخل مشروعك في Supabase واضغط Run:
-CREATE TABLE IF NOT EXISTS public.vault_sync_snapshots (
-  id BIGSERIAL PRIMARY KEY,
-  store_owner TEXT NOT NULL,
-  synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  sales_count INTEGER DEFAULT 0,
-  credit_count INTEGER DEFAULT 0,
-  products_count INTEGER DEFAULT 0,
-  encrypted_snapshot JSONB NOT NULL
-);
-
-ALTER TABLE public.vault_sync_snapshots ENABLE ROW LEVEL SECURITY;
-
--- السماح بالإضافة فقط ومنع التعديل أو الحذف أو القراءة العشوائية بدون تصفية
-CREATE POLICY "allow_insert_encrypted_snapshots"
-ON public.vault_sync_snapshots
-FOR INSERT
-TO anon, authenticated
-WITH CHECK (encrypted_snapshot IS NOT NULL);
-
-CREATE POLICY "allow_select_own_snapshots"
-ON public.vault_sync_snapshots
-FOR SELECT
-TO authenticated
-USING (true);
-
-3. الكود الكامل المحدّث وجاهز للاستخدام مباشرة:
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -69,7 +36,7 @@ USING (true);
     }
     .brand-area { display: flex; align-items: center; gap: 8px; }
     .circle-icon-btn {
-      width: 36px; height: 36px; border-radius: 50%;
+      width: 38px; height: 38px; border-radius: 50%;
       background: rgba(255,255,255,0.16); color: #fef08a;
       border: 1px solid rgba(254,240,138,0.55);
       display: inline-flex; align-items: center; justify-content: center;
@@ -77,6 +44,13 @@ USING (true);
     }
     .circle-icon-btn:hover { background: rgba(255,255,255,0.28); transform: scale(1.04); }
     .circle-icon-btn.active-sync { background: rgba(21,128,61,0.75); border-color: #4ade80; color: #dcfce7; }
+
+    .circle-item {
+      display: inline-flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .circle-caption {
+      font-size: 9.5px; font-weight: 800; color: #fef9c3; line-height: 1; white-space: nowrap;
+    }
 
     .logo-svg-wrap {
       width: 42px; height: 42px; border-radius: 12px; overflow: hidden;
@@ -89,7 +63,7 @@ USING (true);
     .brand-sub { font-size: 10.5px; color: #fef08a; font-weight: 700; }
 
     .header-compact-toolbar {
-      display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
     }
     .rect-chip-btn {
       height: 32px; padding: 0 10px; border-radius: 8px;
@@ -282,7 +256,10 @@ USING (true);
 
 <header>
   <div class="brand-area">
-    <button type="button" class="circle-icon-btn" onclick="openSetupModal()" title="القائمة والإعدادات">&#9776;</button>
+    <div class="circle-item">
+      <button type="button" class="circle-icon-btn" onclick="openSetupModal()" title="القائمة والإعدادات">&#9776;</button>
+      <span class="circle-caption">القائمة</span>
+    </div>
     <div class="logo-svg-wrap" id="brandLogoContainer" aria-label="شعار تاجر برو">
       <svg width="36" height="36" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
@@ -310,10 +287,22 @@ USING (true);
   </div>
 
   <div class="header-compact-toolbar">
-    <button type="button" class="circle-icon-btn active-sync" id="autoSyncShortcutBtn" onclick="toggleAutoSyncShortcut()" title="مزامنة تلقائية (Alt+Shift+A)">🔄</button>
-    <button type="button" class="circle-icon-btn" id="manualSyncShortcutBtn" onclick="triggerManualSyncNow()" title="مزامنة يدوية فورية (Alt+S)">⚡</button>
-    <button type="button" class="circle-icon-btn" onclick="openShareAppModal()" title="مشاركة البرنامج عبر مواقع التواصل الاجتماعي">📤</button>
-    <button type="button" class="circle-icon-btn" onclick="lockScreenQuick()" title="قفل سريع للشاشة">🔒</button>
+    <div class="circle-item">
+      <button type="button" class="circle-icon-btn active-sync" id="autoSyncShortcutBtn" onclick="toggleAutoSyncShortcut()" title="مزامنة تلقائية (Alt+Shift+A)">🔄</button>
+      <span class="circle-caption">تلقائي</span>
+    </div>
+    <div class="circle-item">
+      <button type="button" class="circle-icon-btn" id="manualSyncShortcutBtn" onclick="triggerManualSyncNow()" title="مزامنة يدوية فورية (Alt+S)">⚡</button>
+      <span class="circle-caption">مزامنة</span>
+    </div>
+    <div class="circle-item">
+      <button type="button" class="circle-icon-btn" id="shareShortcutBtn" onclick="openShareAppModal()" title="مشاركة البرنامج">📤</button>
+      <span class="circle-caption">مشاركة</span>
+    </div>
+    <div class="circle-item">
+      <button type="button" class="circle-icon-btn" onclick="lockScreenQuick()" title="قفل سريع للشاشة">🔒</button>
+      <span class="circle-caption">قفل</span>
+    </div>
 
     <button type="button" class="rect-chip-btn rect-qr" onclick="openWorkerActivationModal()" title="كاميرا العامل لتفعيل النسخة وربطها بصاحب المتجر">📷 تفعيل عامل</button>
     <button type="button" class="rect-chip-btn rect-owner" onclick="requestOwnerMode()">🔑 المالك</button>
@@ -1011,7 +1000,7 @@ USING (true);
         <h3>📘 دليل الاستخدام وتشغيل التطبيق وتفعيل نسخة العامل</h3>
         <ul class="guide-list">
           <li><strong>تفعيل نسخة العامل بالكاميرا:</strong> يدخل صاحب المتجر إلى الإعدادات أو تبويب «7. المالك»، يعبئ معلوماته ثم يولّد شيفرا بأعلى الخانات، ويفتح جهاز العامل عبر زر «📷 تفعيل عامل» لتصوير الشيفرا وتفعيل النسخة وربطها بنسخة صاحب المتجر مع حذف البيانات السرية ورابط ومفتاح الخزنة الخاصة بالمالك نهائياً.</li>
-          <li><strong>مشاركة البرنامج:</strong> اضغط على أيقونة المشاركة الدائرية (📤) في الشريط العلوي لمشاركة رابط التطبيق مباشرة عبر واتساب، تيليغرام، فيسبوك، منصة X، أو نسخ الرابط.</li>
+          <li><strong>مشاركة البرنامج:</strong> اضغط على أيقونة المشاركة الدائرية («مشاركة» 📤) في الشريط العلوي لمشاركة رابط التطبيق مباشرة عبر واتساب، تيليغرام، فيسبوك، منصة X، أو نسخ الرابط.</li>
           <li><strong>حماية الخزنة (Supabase + RLS + AES-GCM):</strong> الرابط والمفتاح مشفّران داخل الكود ولا يُفك تشفيرهما إلا للمالك، كما تُرسل البيانات مشفّرة بتشفير AES-GCM.</li>
         </ul>
       </div>
@@ -1372,7 +1361,7 @@ USING (true);
   (function registerOfflineSupport() {
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       const swCode = `
-        const CACHE_NAME = 'tajer-pro-owner-worker-v26';
+        const CACHE_NAME = 'tajer-pro-owner-worker-v27';
         self.addEventListener('install', e => {
           e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./']).catch(() => {})));
           self.skipWaiting();
@@ -1456,7 +1445,7 @@ USING (true);
     const cipherB64 = btoa(String.fromCharCode(...new Uint8Array(cipherBuf)));
     const ivB64 = btoa(String.fromCharCode(...ivBytes));
     const mac = await sha256Hex(saltHex + ':' + ivB64 + ':' + cipherB64);
-    return { v: 26, alg: 'AES-GCM', saltHex, ivB64, cipherB64, mac };
+    return { v: 27, alg: 'AES-GCM', saltHex, ivB64, cipherB64, mac };
   }
 
   async function decryptPayload(envelope, secretPhrase) {
@@ -1574,8 +1563,8 @@ USING (true);
     guideChangelog: [
       {
         date: '2026-12-16',
-        feature: 'تشفير رابط ومفتاح الخزنة + AES-GCM',
-        details: 'تشفير رابط ومفتاح Supabase داخل الكود وحصر فك التشفير بصلاحية المالك فقط مع إرسال اللقطات مشفّرة.'
+        feature: 'تسمية الخيارات الدائرية وإضافة اختصار المشاركة',
+        details: 'إضافة تسميات واضحة للخيارات الدائرية واختصار المشاركة السريعة وإخفاء أي نص علوي أو رابط خزنة عن العامل.'
       }
     ],
     pendingAction: null
@@ -1627,7 +1616,7 @@ USING (true);
     if (workerEmail) appState.setup.workerEmail = workerEmail;
 
     const cleanWorkerProvisionPayload = {
-      v: 26,
+      v: 27,
       ts: Date.now(),
       linkedStoreOwner: sanitizeText(appState.setup.ownerName || 'المتجر', 80),
       workerName,
@@ -1789,6 +1778,7 @@ USING (true);
       const data = JSON.parse(jsonStr);
 
       [
+        'tajer_pro_owner_worker_enc_v27',
         'tajer_pro_owner_worker_enc_v26',
         'tajer_pro_owner_worker_enc_v25',
         'tajer_pro_owner_worker_enc_v24',
@@ -1811,7 +1801,6 @@ USING (true);
       appState.products = Array.isArray(data.products) ? data.products : appState.products;
       appState.creditSales = Array.isArray(data.creditSales) ? data.creditSales : [];
 
-      /* حذف نهائي لأي بيانات يجب ألا تظهر للعامل وبيانات الخزنة */
       appState.ownerPassHash = DEFAULT_OWNER_HASH;
       appState.ownerLogs = [];
       appState.workerErrorAlerts = [];
@@ -2042,7 +2031,7 @@ USING (true);
     const snapshot = { savedAt: new Date().toISOString(), reason, data: appState };
     try {
       const encrypted = await encryptPayload(snapshot, getMerchantSecret());
-      localStorage.setItem('tajer_pro_owner_worker_enc_v26', JSON.stringify(encrypted));
+      localStorage.setItem('tajer_pro_owner_worker_enc_v27', JSON.stringify(encrypted));
       localStorage.setItem((appState.setup.mobileFile || 'tajer-pro-mobile-data.json') + '.enc', JSON.stringify(encrypted));
     } catch (e) {
       localStorage.setItem('tajer_pro_owner_worker_fallback', JSON.stringify(appState));
@@ -2052,6 +2041,7 @@ USING (true);
 
   async function loadEncryptedStateOnBoot() {
     const keys = [
+      'tajer_pro_owner_worker_enc_v27',
       'tajer_pro_owner_worker_enc_v26',
       'tajer_pro_owner_worker_enc_v25',
       'tajer_pro_owner_worker_enc_v24',
@@ -2556,6 +2546,7 @@ USING (true);
 
   async function restoreFromLocalSnapshot() {
     const candidates = [
+      { key: 'tajer_pro_owner_worker_enc_v27', secret: getMerchantSecret() },
       { key: 'tajer_pro_owner_worker_enc_v26', secret: getMerchantSecret() },
       { key: 'tajer_pro_owner_worker_enc_v25', secret: getMerchantSecret() },
       { key: 'tajer_pro_owner_worker_enc_v24', secret: getMerchantSecret() }
@@ -3813,7 +3804,7 @@ USING (true);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(fullSummary), 'المجاميع_المبيع_والجملة');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(allSalesRows), 'المبيعات_بالتاريخ_والجملة');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(allDebtsRows), 'الديون_بالاسم_والأصناف');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.products), 'المخزون');
+    XLSX.utils.json_to_sheet(wb, XLSX.utils.json_to_sheet(appState.products), 'المخزون');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.purchases), 'المشتريات');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.expenses), 'النفقات');
 
@@ -3981,8 +3972,8 @@ USING (true);
   function renderAll() {
     const isOwner = appState.mode === 'owner';
     document.getElementById('activeModeLabel').textContent = isOwner
-      ? `المالك: ${sanitizeText(appState.setup.ownerName || 'صاحب المتجر')}`
-      : `عامل: ${sanitizeText(appState.ownerErrorWorkerName || 'نقطة بيع')}`;
+      ? `الوضع: المالك (${sanitizeText(appState.setup.ownerName || 'صاحب المتجر')})`
+      : `الوضع: عامل`;
     const soundChk = document.getElementById('soundAlertsCheck');
     if (soundChk) soundChk.checked = appState.soundAlertsEnabled !== false;
 
@@ -4016,4 +4007,3 @@ USING (true);
 </script>
 </body>
 </html>
-
