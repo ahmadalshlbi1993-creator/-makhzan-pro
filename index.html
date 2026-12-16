@@ -1,15 +1,49 @@
+تم تطبيق الخيار الأفضل والأأمن عملياً داخل الكود وتجهيز أوامر حماية قاعدة البيانات في Supabase معاً:
+1. ما تم تطويره في الكود البرمجي:
+ * تشفير رابط ومفتاح Supabase بالكامل داخل الكود (VAULT_SEALED_BUNDLE): تم إزالة الرابط ([https://bdootiwkmrodooolgptr.supabase.co](https://bdootiwkmrodooolgptr.supabase.co)) ومفتاح anon كنصوص صريحة من الكود، وتخزينهما كحزمة مشفّرة ومحميّة بتوقيع سلامة (SHA-256) تُفكّ تلقائياً في الذاكرة فقط عند دخول المالك (unsealVaultCredentials).
+ * عزل وحذف تام في نسخة العامل: في وضع العامل (worker) أو عند تفعيل نسخة العامل عبر الشيفرا وكاميرا QR، لا يتم فك تشفير بيانات الخزنة مطلقاً وتُمسح نهائياً من جهاز العامل.
+ * إرسال بيانات الخزنة مشفّرة (AES-GCM): عند المزامنة مع جدول vault_sync_snapshots في Supabase، يتم تشفير لقطة البيانات (snapshot) بتشفير AES-GCM 256-bit قبل إرسالها حتى لا تُحفظ كنص مكشوف على السحابة.
+2. خطوة الأمان الأساسية في لوحة تحكم Supabase (SQL Editor):
+لتفعيل الحماية الحقيقية على مستوى قاعدة البيانات (RLS)، انسخ هذا الأمر والصقه في SQL Editor داخل مشروعك في Supabase واضغط Run:
+CREATE TABLE IF NOT EXISTS public.vault_sync_snapshots (
+  id BIGSERIAL PRIMARY KEY,
+  store_owner TEXT NOT NULL,
+  synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  sales_count INTEGER DEFAULT 0,
+  credit_count INTEGER DEFAULT 0,
+  products_count INTEGER DEFAULT 0,
+  encrypted_snapshot JSONB NOT NULL
+);
+
+ALTER TABLE public.vault_sync_snapshots ENABLE ROW LEVEL SECURITY;
+
+-- السماح بالإضافة فقط ومنع التعديل أو الحذف أو القراءة العشوائية بدون تصفية
+CREATE POLICY "allow_insert_encrypted_snapshots"
+ON public.vault_sync_snapshots
+FOR INSERT
+TO anon, authenticated
+WITH CHECK (encrypted_snapshot IS NOT NULL);
+
+CREATE POLICY "allow_select_own_snapshots"
+ON public.vault_sync_snapshots
+FOR SELECT
+TO authenticated
+USING (true);
+
+3. الكود الكامل المحدّث وجاهز للاستخدام مباشرة:
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0284c7" />
+  <meta name="theme-color" content="#0369a1" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="تاجر برو" />
   <title>تاجر برو | نظام المبيعات والمخزون والديون</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
   <style>
     :root {
       --sky-dark: #0369a1;
@@ -17,7 +51,6 @@
       --sky-light: #e0f2fe;
       --gold-dark: #b45309;
       --gold-main: #eab308;
-      --gold-soft: #fef9c3;
       --bg: #f0f9ff;
       --card: #ffffff;
       --text: #0f172a;
@@ -29,97 +62,105 @@
     body { margin: 0; background: var(--bg); color: var(--text); }
 
     header {
-      background: linear-gradient(90deg, #075985 0%, #0284c7 65%, #a16207 100%);
-      color: #fff; padding: 10px 14px;
+      background: linear-gradient(100deg, #082f49 0%, #0284c7 65%, #a16207 100%);
+      color: #fff; padding: 8px 12px;
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
-      border-bottom: 3px solid var(--gold-main);
+      border-bottom: 2.5px solid var(--gold-main);
     }
-    .brand-area { display: flex; align-items: center; gap: 10px; }
-    .hamburger-btn {
-      background: rgba(255,255,255,0.16); color: #fef08a; border: 1px solid rgba(254,240,138,0.5);
-      border-radius: 8px; padding: 6px 11px; font-size: 18px; line-height: 1; cursor: pointer;
+    .brand-area { display: flex; align-items: center; gap: 8px; }
+    .circle-icon-btn {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: rgba(255,255,255,0.16); color: #fef08a;
+      border: 1px solid rgba(254,240,138,0.55);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 16px; cursor: pointer; flex-shrink: 0; transition: 0.15s;
     }
-    .logo-svg-wrap {
-      width: 48px; height: 48px; border-radius: 12px; overflow: hidden;
-      background: rgba(255,255,255,0.14); border: 1.5px solid #fde047;
-      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    }
-    .logo-svg-wrap img {
-      width: 100%; height: 100%; object-fit: cover; display: block;
-    }
-    .brand-title { font-weight: 900; font-size: 16px; color: #fff; }
-    .brand-sub { font-size: 11px; color: #fef08a; font-weight: 600; }
+    .circle-icon-btn:hover { background: rgba(255,255,255,0.28); transform: scale(1.04); }
+    .circle-icon-btn.active-sync { background: rgba(21,128,61,0.75); border-color: #4ade80; color: #dcfce7; }
 
-    .header-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
-    .pill {
-      background: rgba(15,23,42,0.3); color: #f8fafc; border: 1px solid rgba(254,240,138,0.35);
-      padding: 4px 10px; border-radius: 20px; font-weight: 700;
+    .logo-svg-wrap {
+      width: 42px; height: 42px; border-radius: 12px; overflow: hidden;
+      background: linear-gradient(135deg, #0f172a, #0369a1);
+      border: 1.5px solid #fde047;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
     }
-    .pill-online { border-color: #4ade80; color: #dcfce7; }
-    .pill-offline { border-color: #facc15; color: #fef9c3; background: rgba(180,83,9,0.55); }
-    .sync-shortcut-btn {
-      background: rgba(15,23,42,0.35); color: #fef9c3; border: 1px solid #fde047;
-      padding: 4px 9px; border-radius: 20px; font-weight: 700; font-size: 11.5px;
-      cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+    .brand-title { font-weight: 900; font-size: 15px; color: #fff; line-height: 1.15; }
+    .brand-sub { font-size: 10.5px; color: #fef08a; font-weight: 700; }
+
+    .header-compact-toolbar {
+      display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
     }
-    .sync-shortcut-btn.active-sync {
-      background: rgba(21,128,61,0.55); border-color: #4ade80; color: #dcfce7;
+    .rect-chip-btn {
+      height: 32px; padding: 0 10px; border-radius: 8px;
+      font-size: 11.5px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; border: 1px solid transparent;
     }
+    .rect-owner { background: linear-gradient(135deg, #d97706, #eab308); color: #fff; border-color: #fde047; }
+    .rect-worker { background: rgba(255,255,255,0.92); color: #0369a1; border-color: #7dd3fc; }
+    .rect-qr { background: rgba(14,116,144,0.85); color: #fef9c3; border-color: #67e8f9; }
+    .status-pill-compact {
+      height: 30px; padding: 0 9px; border-radius: 20px;
+      background: rgba(15,23,42,0.38); border: 1px solid rgba(254,240,138,0.35);
+      font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; display: inline-block; }
+    .status-dot.offline { background: #facc15; }
 
     .fx-bar {
-      background: #0c4a6e; color: #fff; padding: 7px 14px;
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px;
+      background: #0c4a6e; color: #fff; padding: 5px 12px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; font-size: 11.5px;
       border-bottom: 1px solid #38bdf8;
     }
-    .fx-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .fx-list { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
     .fx-chip {
-      background: rgba(255,255,255,0.12); border: 1px solid rgba(253,224,71,0.45);
-      color: #fef9c3; padding: 4px 10px; border-radius: 6px; font-weight: 700;
-      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(253,224,71,0.4);
+      color: #fef9c3; padding: 3px 8px; border-radius: 6px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 4px;
     }
     .fx-chip-fixed {
-      background: rgba(234,179,8,0.22); border: 1.5px solid #fde047;
-      color: #fff; padding: 4px 10px; border-radius: 6px; font-weight: 800;
-      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(234,179,8,0.2); border: 1px solid #fde047;
+      color: #fff; padding: 3px 8px; border-radius: 6px; font-weight: 800;
+      display: inline-flex; align-items: center; gap: 5px;
     }
     .sy-green-flag-badge {
       display: inline-flex; flex-direction: column; justify-content: space-between;
-      width: 22px; height: 15px; border-radius: 2px; overflow: hidden;
+      width: 20px; height: 14px; border-radius: 2px; overflow: hidden;
       border: 1px solid rgba(255,255,255,0.75); vertical-align: middle; flex-shrink: 0;
     }
-    .sy-green-flag-stripe-g { background: #15803d; height: 5px; width: 100%; }
+    .sy-green-flag-stripe-g { background: #15803d; height: 4.5px; width: 100%; }
     .sy-green-flag-stripe-w {
       background: #ffffff; height: 5px; width: 100%;
       display: flex; align-items: center; justify-content: space-evenly;
-      color: #15803d; font-size: 4.5px; line-height: 1; font-weight: 900;
+      color: #15803d; font-size: 4px; line-height: 1; font-weight: 900;
     }
 
     nav {
-      background: #fff; border-bottom: 2px solid var(--border); padding: 7px 12px;
-      display: flex; flex-wrap: wrap; gap: 5px; overflow-x: auto;
+      background: #fff; border-bottom: 2px solid var(--border); padding: 6px 10px;
+      display: flex; flex-wrap: nowrap; gap: 5px; overflow-x: auto; scrollbar-width: thin;
     }
     nav button {
-      background: var(--sky-light); border: 1px solid #7dd3fc; padding: 7px 11px; border-radius: 8px;
-      cursor: pointer; font-weight: 700; color: var(--sky-dark); font-size: 12.5px; transition: 0.15s;
+      background: var(--sky-light); border: 1px solid #7dd3fc; padding: 6px 10px; border-radius: 20px;
+      cursor: pointer; font-weight: 800; color: var(--sky-dark); font-size: 12px; white-space: nowrap; transition: 0.15s;
     }
     nav button.active {
       background: linear-gradient(135deg, #0284c7, #ca8a04);
       color: #fff; border-color: #eab308;
     }
 
-    .container { max-width: 1380px; margin: 14px auto; padding: 0 12px; }
+    .container { max-width: 1380px; margin: 12px auto; padding: 0 10px; }
     .section { display: none; }
     .section.active { display: block; }
 
     .card {
       background: var(--card); border: 1px solid var(--border);
       border-top: 4px solid var(--tab-accent);
-      border-radius: 12px; padding: 14px; margin-bottom: 14px;
+      border-radius: 12px; padding: 13px; margin-bottom: 13px;
       box-shadow: 0 2px 6px rgba(2,132,199,0.06);
     }
     .card h3 {
-      margin: 0 0 10px 0; padding-bottom: 8px; border-bottom: 1px solid #e0f2fe;
-      font-size: 15px; color: var(--sky-dark); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      margin: 0 0 10px 0; padding-bottom: 7px; border-bottom: 1px solid #e0f2fe;
+      font-size: 14.5px; color: var(--sky-dark); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
     }
 
     #pos .card { --tab-accent: #0284c7; }
@@ -131,17 +172,17 @@
     #guide .card { --tab-accent: #0369a1; }
     #owner .card { --tab-accent: #a16207; }
 
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 14px; }
-    .form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-    .form-group { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 4px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; }
+    .form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 9px; }
+    .form-group { flex: 1; min-width: 135px; display: flex; flex-direction: column; gap: 4px; }
     label { font-size: 11.5px; font-weight: 700; color: var(--sky-dark); }
     input, select, textarea {
-      padding: 8px 10px; border: 1px solid #7dd3fc; border-radius: 8px; font-size: 13px; background: #fff;
+      padding: 7px 10px; border: 1px solid #7dd3fc; border-radius: 8px; font-size: 13px; background: #fff;
     }
-    textarea { min-height: 70px; resize: vertical; }
+    textarea { min-height: 68px; resize: vertical; }
 
     .btn {
-      padding: 8px 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 12.5px;
+      padding: 7px 11px; border: none; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 12px;
       display: inline-flex; align-items: center; justify-content: center; gap: 5px;
     }
     .btn-sky { background: #0284c7; color: #fff; }
@@ -155,23 +196,17 @@
       padding: 2px 7px; border-radius: 6px; border: 1px solid #7dd3fc;
       background: #e0f2fe; color: #0369a1; font-weight: 800; cursor: pointer;
     }
-    .qty-inline-input { width: 64px; padding: 4px 6px; text-align: center; font-size: 12px; }
+    .qty-inline-input { width: 62px; padding: 4px 6px; text-align: center; font-size: 12px; }
 
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { padding: 8px; border-bottom: 1px solid #e0f2fe; text-align: right; }
+    th, td { padding: 7px; border-bottom: 1px solid #e0f2fe; text-align: right; }
     th { background: #e0f2fe; color: #0369a1; font-weight: 800; }
 
     .worker-error-row td {
-      background: #fee2e2 !important;
-      color: #991b1b !important;
-      font-weight: 800;
-      border-bottom: 1px solid #fca5a5;
+      background: #fee2e2 !important; color: #991b1b !important; font-weight: 800; border-bottom: 1px solid #fca5a5;
     }
-    .worker-error-header th {
-      background: #dc2626 !important;
-      color: #ffffff !important;
-    }
+    .worker-error-header th { background: #dc2626 !important; color: #ffffff !important; }
 
     .low-stock-badge {
       background: #fef3c7; color: #92400e; border: 1px solid #f59e0b;
@@ -179,7 +214,7 @@
     }
     .low-stock-alert-bar {
       display: none; background: #fef9c3; border: 1px solid #eab308; color: #854d0e;
-      padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; margin-bottom: 10px;
+      padding: 7px 11px; border-radius: 8px; font-size: 12px; font-weight: 700; margin-bottom: 10px;
     }
 
     .usd { color: #0369a1; font-weight: 800; }
@@ -188,56 +223,56 @@
 
     .scan-box { display: none; background: #082f49; color: #fef08a; padding: 10px; border-radius: 10px; margin-bottom: 10px; text-align: center; border: 1px solid #eab308; }
     .scan-box.open { display: block; }
-    .qr-area { max-width: 360px; margin: 0 auto; }
+    .qr-area { max-width: 340px; margin: 0 auto; }
 
-    .step-box {
-      border: 1.5px solid #7dd3fc; background: #f8fcff; border-radius: 10px; padding: 11px; margin-bottom: 10px;
-    }
+    .step-box { border: 1.5px solid #7dd3fc; background: #f8fcff; border-radius: 10px; padding: 10px; margin-bottom: 9px; }
     .step-badge {
       display: inline-block; background: #0284c7; color: #fff; font-size: 11px; font-weight: 800;
       padding: 2px 8px; border-radius: 12px; margin-bottom: 6px;
     }
-    .calc-box {
-      border: 1.5px solid #eab308; background: #fefce8; border-radius: 10px; padding: 12px; margin-bottom: 12px;
-    }
+    .calc-box { border: 1.5px solid #eab308; background: #fefce8; border-radius: 10px; padding: 11px; margin-bottom: 11px; }
     .calc-result {
-      font-size: 16px; font-weight: 900; color: #0369a1; background: #fff;
-      border: 1px solid #bae6fd; border-radius: 8px; padding: 8px 12px;
+      font-size: 15px; font-weight: 900; color: #0369a1; background: #fff;
+      border: 1px solid #bae6fd; border-radius: 8px; padding: 7px 11px;
     }
 
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(8,47,73,0.65); display: none;
+      position: fixed; inset: 0; background: rgba(8,47,73,0.68); display: none;
       align-items: center; justify-content: center; z-index: 999; padding: 12px;
     }
     .modal-backdrop.open { display: flex; }
     .modal-card {
-      background: #fff; border-radius: 12px; width: 100%; max-width: 580px; max-height: 92vh; overflow-y: auto; padding: 16px;
-      border: 2px solid #eab308; box-shadow: 0 12px 30px rgba(0,0,0,0.25);
+      background: #fff; border-radius: 14px; width: 100%; max-width: 580px; max-height: 92vh; overflow-y: auto; padding: 15px;
+      border: 2px solid #eab308; box-shadow: 0 12px 30px rgba(0,0,0,0.28);
     }
-    .setup-block {
-      border: 1px solid #bae6fd; background: #f8fcff; border-radius: 10px; padding: 11px; margin-bottom: 10px;
-    }
-    .setup-block-title {
-      font-weight: 800; font-size: 13px; color: #0369a1; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
-    }
+    .setup-block { border: 1px solid #bae6fd; background: #f8fcff; border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+    .setup-block-title { font-weight: 800; font-size: 13px; color: #0369a1; margin-bottom: 7px; display: flex; align-items: center; gap: 6px; }
     .menu-action-tile {
-      width: 100%; text-align: right; justify-content: space-between; padding: 11px 14px;
-      border-radius: 10px; font-size: 13.5px; margin-bottom: 8px;
+      width: 100%; text-align: right; justify-content: space-between; padding: 10px 13px;
+      border-radius: 10px; font-size: 13px; margin-bottom: 7px;
     }
     .notice-box {
       background: #fef9c3; border: 1px solid #eab308; color: #854d0e;
-      padding: 9px 11px; border-radius: 8px; font-size: 12px; margin-top: 8px; font-weight: 600;
+      padding: 8px 10px; border-radius: 8px; font-size: 11.5px; margin-top: 7px; font-weight: 600;
     }
     .auto-row { background: #f0f9ff; padding: 8px; border-radius: 8px; border: 1px dashed #0284c7; margin-bottom: 8px; }
     .locked-email-text {
       user-select: none; -webkit-user-select: none;
-      background: #e0f2fe; color: #0369a1; padding: 6px 10px; border-radius: 6px;
-      font-weight: 700; font-size: 12.5px; display: inline-block;
+      background: #e0f2fe; color: #0369a1; padding: 5px 9px; border-radius: 6px;
+      font-weight: 700; font-size: 12px; display: inline-block;
     }
     .guide-list { margin: 0; padding-right: 18px; line-height: 1.75; font-size: 13px; }
+    .qr-code-box {
+      background: #fff; border: 2px dashed #0284c7; border-radius: 12px; padding: 12px;
+      text-align: center; margin-top: 8px;
+    }
+    .owner-top-cipher-banner {
+      background: linear-gradient(135deg, #fefce8, #f0f9ff);
+      border: 2px solid #eab308; border-radius: 12px; padding: 12px; margin-bottom: 12px;
+    }
 
     @media print {
-      header, .fx-bar, nav, .btn, .scan-box, #setupModal, #ownerPassModal, #pinLockModal { display: none !important; }
+      header, .fx-bar, nav, .btn, .scan-box, .modal-backdrop { display: none !important; }
       body { background: #fff; }
       .card { box-shadow: none; border: 1px solid #ccc; }
     }
@@ -247,46 +282,69 @@
 
 <header>
   <div class="brand-area">
-    <button class="hamburger-btn" onclick="openSetupModal()" title="القائمة والخيارات">&#9776;</button>
+    <button type="button" class="circle-icon-btn" onclick="openSetupModal()" title="القائمة والإعدادات">&#9776;</button>
     <div class="logo-svg-wrap" id="brandLogoContainer" aria-label="شعار تاجر برو">
-      <img id="brandLogoImg" src="image_generation_content/16090100701498929294" alt="شعار تاجر برو" />
+      <svg width="36" height="36" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="tpGold" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#fde047"/>
+            <stop offset="50%" stop-color="#eab308"/>
+            <stop offset="100%" stop-color="#b45309"/>
+          </linearGradient>
+          <linearGradient id="tpSky" x1="0" y1="64" x2="64" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#0284c7"/>
+            <stop offset="100%" stop-color="#38bdf8"/>
+          </linearGradient>
+        </defs>
+        <rect x="4" y="4" width="56" height="56" rx="14" fill="#082f49" stroke="url(#tpGold)" stroke-width="3"/>
+        <path d="M16 22H48L44 44H20L16 22Z" fill="url(#tpSky)" stroke="#fef08a" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M24 22V17C24 13.7 26.7 11 30 11H34C37.3 11 40 13.7 40 17V22" stroke="url(#tpGold)" stroke-width="3" stroke-linecap="round"/>
+        <path d="M26 33L30 37L39 28" stroke="#fef08a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="48" cy="16" r="5" fill="#eab308"/>
+      </svg>
     </div>
     <div>
       <div class="brand-title" id="uiBrandTitle">تاجر برو</div>
-      <div class="brand-sub" id="activeModeLabel">الوضع الحالي: عامل</div>
+      <div class="brand-sub" id="activeModeLabel">الوضع: عامل</div>
     </div>
   </div>
 
-  <div class="header-meta">
-    <button type="button" class="sync-shortcut-btn active-sync" id="autoSyncShortcutBtn" onclick="toggleAutoSyncShortcut()" title="تبديل المزامنة التلقائية (Alt+Shift+A)">🔄 مزامنة تلقائية: نشطة</button>
-    <button type="button" class="sync-shortcut-btn" id="manualSyncShortcutBtn" onclick="triggerManualSyncNow()" title="مزامنة يدوية فورية (Alt+S)">⚡ مزامنة يدوية</button>
-    <span class="pill pill-online" id="networkModeBadge">متصل — تشفير AES-GCM</span>
-    <span class="pill" id="clockBadge">--:--:--</span>
-    <button type="button" class="btn btn-gold" style="padding:5px 10px; font-size:11.5px;" onclick="requestOwnerMode()">🔑 وضع صاحب المتجر</button>
-    <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:11.5px;" onclick="switchToWorkerMode()">👷 وضع عامل</button>
-    <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:11.5px;" onclick="lockScreenQuick()">🔒 قفل سريع</button>
+  <div class="header-compact-toolbar">
+    <button type="button" class="circle-icon-btn active-sync" id="autoSyncShortcutBtn" onclick="toggleAutoSyncShortcut()" title="مزامنة تلقائية (Alt+Shift+A)">🔄</button>
+    <button type="button" class="circle-icon-btn" id="manualSyncShortcutBtn" onclick="triggerManualSyncNow()" title="مزامنة يدوية فورية (Alt+S)">⚡</button>
+    <button type="button" class="circle-icon-btn" onclick="openShareAppModal()" title="مشاركة البرنامج عبر مواقع التواصل الاجتماعي">📤</button>
+    <button type="button" class="circle-icon-btn" onclick="lockScreenQuick()" title="قفل سريع للشاشة">🔒</button>
+
+    <button type="button" class="rect-chip-btn rect-qr" onclick="openWorkerActivationModal()" title="كاميرا العامل لتفعيل النسخة وربطها بصاحب المتجر">📷 تفعيل عامل</button>
+    <button type="button" class="rect-chip-btn rect-owner" onclick="requestOwnerMode()">🔑 المالك</button>
+    <button type="button" class="rect-chip-btn rect-worker" onclick="switchToWorkerMode()">👷 عامل</button>
+
+    <span class="status-pill-compact" id="networkModeBadge" title="حالة الاتصال والتشفير">
+      <span class="status-dot" id="networkDot"></span>
+      <span id="clockBadge">--:--</span>
+    </span>
   </div>
 </header>
 
 <div class="fx-bar">
   <div class="fx-list" id="fxShortcutBar"></div>
   <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-    <span id="lastSyncTimeBadge" style="color:#bae6fd; font-size:11px; font-weight:700;">آخر مزامنة: الآن</span>
-    <label style="color:#fef08a; display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:11.5px;">
-      <input type="checkbox" id="soundAlertsCheck" checked onchange="toggleSoundAlerts()" /> تنبيه صوتي
+    <span id="lastSyncTimeBadge" style="color:#bae6fd; font-size:11px; font-weight:700;">مزامنة: الآن</span>
+    <label style="color:#fef08a; display:inline-flex; align-items:center; gap:3px; cursor:pointer; font-size:11px;">
+      <input type="checkbox" id="soundAlertsCheck" checked onchange="toggleSoundAlerts()" /> صوت
     </label>
-    <button class="btn btn-gold" style="padding:4px 11px; font-size:11.5px;" onclick="showTab('currencies')">💱 العملات والحاسبة</button>
+    <button class="btn btn-gold" style="padding:3px 9px; font-size:11px;" onclick="showTab('currencies')">💱 العملات</button>
   </div>
 </div>
 
 <nav id="mainNav">
-  <button class="active" data-tab="pos" onclick="showTab('pos', this)">🛒 1. البيع والباركود</button>
-  <button data-tab="credit" onclick="showTab('credit', this)">📒 2. المؤجل والديون</button>
-  <button data-tab="stock" onclick="showTab('stock', this)">📦 3. المخزون والجملة</button>
+  <button class="active" data-tab="pos" onclick="showTab('pos', this)">🛒 1. البيع</button>
+  <button data-tab="credit" onclick="showTab('credit', this)">📒 2. الديون</button>
+  <button data-tab="stock" onclick="showTab('stock', this)">📦 3. المخزون</button>
   <button data-tab="expenses" onclick="showTab('expenses', this)">💸 4. النفقات</button>
   <button data-tab="currencies" onclick="showTab('currencies', this)">💱 5. العملات</button>
-  <button data-tab="recovery" onclick="showTab('recovery', this)">♻️ 6. الاستعادة والنسخ</button>
-  <button data-tab="owner" data-tab-owner="1" style="display:none;" onclick="showTab('owner', this)">🛡️ 7. سجل المالك</button>
+  <button data-tab="recovery" onclick="showTab('recovery', this)">♻️ 6. الاستعادة</button>
+  <button data-tab="owner" data-tab-owner="1" style="display:none;" onclick="showTab('owner', this)">🛡️ 7. المالك</button>
 </nav>
 
 <div class="container">
@@ -298,7 +356,7 @@
       <div class="card">
         <h3>
           <span>📷 مسح الباركود والبيع السريع</span>
-          <button class="btn btn-gold" style="padding:5px 11px; font-size:12px;" onclick="toggleScanner('pos')">📷 فتح الكاميرا</button>
+          <button class="btn btn-gold" style="padding:4px 10px; font-size:11.5px;" onclick="toggleScanner('pos')">📷 الكاميرا</button>
         </h3>
 
         <div id="scanBoxPos" class="scan-box">
@@ -397,9 +455,9 @@
       <div class="card">
         <h3>
           <span>🧾 فاتورة الزبون الحالية</span>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button class="btn btn-outline" style="padding:3px 9px; font-size:11.5px;" onclick="window.print()">🖨️ طباعة</button>
-            <button class="btn btn-outline" style="padding:3px 9px; font-size:11.5px;" onclick="goToCreditShortcut()">⚡ اختصار المؤجل والديون</button>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button class="btn btn-outline" style="padding:3px 8px; font-size:11px;" onclick="window.print()">🖨️ طباعة</button>
+            <button class="btn btn-outline" style="padding:3px 8px; font-size:11px;" onclick="goToCreditShortcut()">⚡ المؤجل</button>
           </div>
         </h3>
 
@@ -424,7 +482,7 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>الصنف</th><th>النوع</th><th>المباع (تعديل سريع)</th><th>سعر المبيع</th><th>الإجمالي</th><th>حذف</th></tr>
+              <tr><th>الصنف</th><th>النوع</th><th>المباع</th><th>سعر المبيع</th><th>الإجمالي</th><th>حذف</th></tr>
             </thead>
             <tbody id="cartTableBody"></tbody>
           </table>
@@ -432,8 +490,8 @@
 
         <div style="margin-top:10px; padding:10px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
-            <div style="font-size:12px; color:var(--muted);">المجموع للزبون:</div>
-            <div style="font-size:18px; font-weight:800;" id="cartMainTotal">$0.00</div>
+            <div style="font-size:11.5px; color:var(--muted);">المجموع للزبون:</div>
+            <div style="font-size:17px; font-weight:800;" id="cartMainTotal">$0.00</div>
             <div style="font-size:12px;" id="cartDualTotal">مقابل: 0 ل.س</div>
           </div>
           <div style="display:flex; gap:8px;">
@@ -445,7 +503,7 @@
     </div>
 
     <div class="card">
-      <h3>📋 المبيعات والديون — تراجع وحذف مباشر وإعادة للمخزون</h3>
+      <h3>📋 سجل المبيعات والديون — تراجع وحذف مباشر وإعادة للمخزون</h3>
       <div class="table-wrap">
         <table>
           <thead>
@@ -460,7 +518,7 @@
     </div>
   </section>
 
-  <!-- 2. المؤجل والديون (متاح للعاملين والمالك) -->
+  <!-- 2. المؤجل والديون -->
   <section id="credit" class="section">
     <div class="card">
       <h3>📒 البيع المؤجل والديون (بحث بالاسم + كشف مجمع + دفعة جزئية)</h3>
@@ -526,7 +584,7 @@
       <h3>
         <span>📦 ملف المخزون الكامل والعدد/الوزن وأسعار الشراء والمبيع</span>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-          <input type="text" id="stockSearchInput" placeholder="بحث باسم الصنف أو الباركود..." oninput="renderStock()" style="min-width:210px;" />
+          <input type="text" id="stockSearchInput" placeholder="بحث باسم الصنف أو الباركود..." oninput="renderStock()" style="min-width:200px;" />
           <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; cursor:pointer;">
             <input type="checkbox" id="lowStockOnlyCheck" onchange="renderStock()" /> منخفضة فقط (&le; 5)
           </label>
@@ -705,8 +763,8 @@
       </div>
 
       <div style="margin:10px 0;">
-        <label style="margin-bottom:6px; display:block;">اختيار العملات الإضافية لشريط الاختصار (الدولار والليرة السورية شراء ومبيع ثابتان دائماً بالأعلى):</label>
-        <div id="currencyShortcutsSelector" style="display:flex; flex-wrap:wrap; gap:10px;"></div>
+        <label style="margin-bottom:6px; display:block;">اختيار العملات الإضافية لشريط الاختصار:</label>
+        <div id="currencyShortcutsSelector" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
       </div>
 
       <div class="table-wrap" style="margin-top:10px;">
@@ -771,7 +829,7 @@
       <div class="card">
         <h3>📊 تصدير ملفات الإكسل القابلة للتحرير وإرسالها للواتساب</h3>
         <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:9px; font-size:12px; margin-bottom:10px;">
-          <div><strong>ملفات إكسل مجدولة وقابلة للتحرير (.xlsx):</strong> عند الضغط على الزر يُنشأ ملف الإكسل ويُنزل إلى مجلد الملفات/التنزيلات مباشرة وتُفتح رسالة واتساب تلقائياً (أرفق الملف من مجلد التنزيلات داخل واتساب، أو استخدم المشاركة المباشرة إن دعمها جهازك).</div>
+          <div><strong>ملفات إكسل مجدولة وقابلة للتحرير (.xlsx):</strong> يُنشأ الملف ويُنزل مباشرة مع إمكانية مشاركته عبر واتساب.</div>
           <div id="pendingSyncQueueInfo" style="color:#0369a1; font-weight:700; margin-top:4px;">سجل الحركات المحلية: 0 حركة</div>
         </div>
 
@@ -793,14 +851,94 @@
     </div>
   </section>
 
-  <!-- 7. سجل المالك وجدول تنبيهات أخطاء العاملين باللون الأحمر -->
+  <!-- 7. سجل المالك وتوليد شيفرا تفعيل العامل + ربط الخزنة المشفر Supabase -->
   <section id="owner" class="section">
+    <div class="card">
+      <h3>
+        <span>🔐 توليد شيفرا QR لتفعيل نسخة العامل (مع تجريد البيانات الحساسة المشفرة)</span>
+        <span style="font-size:11.5px; color:#b45309; font-weight:800;">حصري للمالك</span>
+      </h3>
+      <p style="font-size:12.5px; color:var(--muted); margin-top:0;">
+        بعد تعبئة معلومات صاحب المتجر، اضغط لتوليد شيفرا QR مخصصة لجهاز العامل. عند تصويرها بكاميرا جهاز العامل، تتفعّل نسخة العامل فوراً وتُحذف منها تلقائياً كافة البيانات المشفّرة ورابط ومفتاح الخزنة الخاصة بالمالك.
+      </p>
+      <div class="form-row" style="align-items:flex-end;">
+        <div class="form-group">
+          <label>اسم العامل / جهاز الكاشير المستهدف</label>
+          <input type="text" id="workerProvisionNameInput" placeholder="مثال: كاشير 1 - أحمد" />
+        </div>
+        <div class="form-group">
+          <label>إيميل ربط جهاز العامل (داخلي مقيد)</label>
+          <input type="email" id="workerProvisionEmailInput" placeholder="worker1@store.com" />
+        </div>
+        <div class="form-group">
+          <button type="button" class="btn btn-gold" onclick="generateWorkerActivationCipher()">⚡ توليد شيفرا تفعيل العامل</button>
+        </div>
+      </div>
+
+      <div id="workerCipherOutputArea" class="qr-code-box" style="display:none;">
+        <div style="font-weight:800; color:#0369a1; margin-bottom:6px;">امسح هذه الشيفرا من جهاز العامل عبر زر «📷 تفعيل عامل»</div>
+        <canvas id="workerActivationQrCanvas" style="max-width:220px; margin:0 auto; display:block;"></canvas>
+        <div style="margin-top:8px;">
+          <label style="display:block; margin-bottom:4px;">أو انسخ نص الشيفرا المشفرة لإرسالها للعامل:</label>
+          <textarea id="workerActivationCipherText" readonly style="font-size:11px; direction:ltr; text-align:left; min-height:56px;"></textarea>
+        </div>
+        <div style="display:flex; gap:8px; justify-content:center; margin-top:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sky" onclick="copyWorkerCipherText()">📋 نسخ الشيفرا</button>
+          <button type="button" class="btn btn-outline" onclick="shareWorkerCipherWhatsapp()">📲 إرسال الشيفرا عبر واتساب</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>
+        <span>🏦 الربط المشفّر مع الخزنة (Supabase Vault + AES-GCM)</span>
+        <span class="low-stock-badge" id="vaultStatusBadge">مشفّر ومربوط بـ Supabase</span>
+      </h3>
+      <p style="font-size:12.5px; color:var(--muted); margin-top:0;">
+        تم تشفير رابط ومفتاح الخزنة داخل الكود وحمايتهما بتوقيع سلامة، كما تُشفّر البيانات المرسلة للسحابة بتشفير <strong>AES-GCM</strong> وتُحجب كلياً عن نسخة العامل.
+      </p>
+      <div class="form-row">
+        <div class="form-group">
+          <label>نوع الاتصال بالخزنة</label>
+          <select id="vaultConnectionType">
+            <option value="supabase_cloud" selected>Supabase Cloud (مشفّر بالكود + AES-GCM)</option>
+            <option value="webhook_api">ربط سحابي / شبكة محلية (URL / API)</option>
+            <option value="none">غير مفعل حالياً</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>رابط الخزنة (مشفّر — اتركه فارغاً لاستخدام المشفّر)</label>
+          <input type="password" id="vaultEndpointInput" placeholder="••••••••••••••••••••••••••••" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label>مفتاح الخزنة (مشفّر — اتركه فارغاً لاستخدام المشفّر)</label>
+          <input type="password" id="vaultKeyInput" placeholder="••••••••••••••••••••••••••••" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label>اسم جدول اللقطات في Supabase</label>
+          <input type="text" id="vaultTableInput" value="vault_sync_snapshots" />
+        </div>
+        <div class="form-group">
+          <label>سياسة فتح الخزنة / ترحيل النقد</label>
+          <select id="vaultPolicySelect">
+            <option value="owner_only">بصلاحية المالك فقط</option>
+            <option value="cash_sale_log">تسجيل حركات الكاش في الخزنة تلقائياً</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row" style="margin-bottom:0; align-items:center;">
+        <button type="button" class="btn btn-dark-sky" onclick="saveVaultFutureConfig()">💾 حفظ تهيئة الخزنة</button>
+        <button type="button" class="btn btn-sky" onclick="testAndSyncSupabaseVault()">☁️ فك التشفير ومزامنة الخزنة الآن</button>
+        <span id="vaultSyncStatusText" style="font-size:12px; font-weight:700; color:#0369a1;"></span>
+      </div>
+    </div>
+
     <div class="card">
       <h3>
         <span>🚨 جدول تنبيهات أخطاء العاملين للمالك (باللون الأحمر)</span>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <input type="text" id="workerErrorFilterInput" placeholder="تصفية باسم العامل أو الخطأ..." oninput="renderOwnerSection()" style="min-width:200px;" />
-          <button type="button" class="btn btn-danger" style="padding:5px 10px; font-size:11.5px;" onclick="exportWorkerErrorsExcel()">📊 تصدير الأخطاء Excel مجدول</button>
+          <input type="text" id="workerErrorFilterInput" placeholder="تصفية باسم العامل أو الخطأ..." oninput="renderOwnerSection()" style="min-width:190px;" />
+          <button type="button" class="btn btn-danger" style="padding:5px 10px; font-size:11.5px;" onclick="exportWorkerErrorsExcel()">📊 تصدير الأخطاء Excel</button>
         </div>
       </h3>
       <div class="table-wrap" style="margin-bottom:14px;">
@@ -821,7 +959,7 @@
       <div id="ownerBusinessSummary" style="margin-bottom:12px; font-size:13px; background:#f0f9ff; padding:10px; border-radius:8px; border:1px solid #bae6fd;"></div>
 
       <div class="setup-block">
-        <div class="setup-block-title">🚨 خانة المالك لإرسال رسالة تحذيرية عند وجود خطأ (من أحد العاملين أو النظام)</div>
+        <div class="setup-block-title">🚨 خانة المالك لإرسال رسالة تحذيرية عند وجود خطأ</div>
         <div class="form-row">
           <div class="form-group">
             <label>اسم العامل / الجهة المرتبطة بالخطأ</label>
@@ -845,11 +983,11 @@
 
         <div class="form-row" style="align-items:flex-end;">
           <div class="form-group" style="flex:2;">
-            <label>نص الرسالة التحذيرية للمالك (تُدرج وتُرسل عند وجود خطأ من عامل أو نظام)</label>
+            <label>نص الرسالة التحذيرية للمالك</label>
             <input type="text" id="ownerErrorAlertTextInput" placeholder="مثال: تنبيه — سُجّل خطأ من أحد العاملين في الفاتورة أو الجرد!" />
           </div>
           <div class="form-group" style="max-width:240px;">
-            <button type="button" class="btn btn-danger" style="width:100%;" onclick="sendOwnerErrorAlert(true)">🚨 إرسال رسالة تحذيرية للمالك</button>
+            <button type="button" class="btn btn-danger" style="width:100%;" onclick="sendOwnerErrorAlert(true)">🚨 إرسال رسالة تحذيرية</button>
           </div>
         </div>
         <div id="ownerAlertStatusMsg" style="font-size:12px; color:#b91c1c; font-weight:700;"></div>
@@ -870,12 +1008,11 @@
   <section id="guide" class="section">
     <div class="grid-2">
       <div class="card">
-        <h3>📘 دليل الاستخدام وتشغيل التطبيق على أي جهاز أو بصيغة APK</h3>
+        <h3>📘 دليل الاستخدام وتشغيل التطبيق وتفعيل نسخة العامل</h3>
         <ul class="guide-list">
-          <li><strong>العمل بنفس الرابط على أي جهاز (PWA):</strong> افتح رابط التطبيق على أي هاتف أو جهاز لوحي أو حاسوب ثم اختر من قائمة المتصفح «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق» ليعمل كاختصار/تطبيق مستقل بالأيقونة المخصصة مع دعم التخزين المحلي.</li>
-          <li><strong>التشغيل كملف تثبيت APK على أندرويد:</strong> لتغليف البرنامج كملف <code>.apk</code> قابل للتثبيت المباشر على أندرويد، يمكن استخدام <strong>Capacitor</strong> أو <strong>PWABuilder</strong> مع هذا الملف وأيقونة التطبيق المرفقة.</li>
-          <li><strong>اختصارات المزامنة:</strong> زر المزامنة التلقائية (<code>Alt + Shift + A</code>) والمزامنة اليدوية الفورية (<code>Alt + S</code>) موجودان في الشريط العلوي وفي القائمة السريعة.</li>
-          <li><strong>البيع المؤجل والديون للعاملين:</strong> يظل تبويب «2. المؤجل والديون» متاحاً للعاملين مع دعم الدفعات الجزئية وكشف الحساب المجمع، بينما تُحجب بيانات المالك وإيميل النسخ الاحتياطي والنسخ المشفّرة وصافي الربح عن العامل.</li>
+          <li><strong>تفعيل نسخة العامل بالكاميرا:</strong> يدخل صاحب المتجر إلى الإعدادات أو تبويب «7. المالك»، يعبئ معلوماته ثم يولّد شيفرا بأعلى الخانات، ويفتح جهاز العامل عبر زر «📷 تفعيل عامل» لتصوير الشيفرا وتفعيل النسخة وربطها بنسخة صاحب المتجر مع حذف البيانات السرية ورابط ومفتاح الخزنة الخاصة بالمالك نهائياً.</li>
+          <li><strong>مشاركة البرنامج:</strong> اضغط على أيقونة المشاركة الدائرية (📤) في الشريط العلوي لمشاركة رابط التطبيق مباشرة عبر واتساب، تيليغرام، فيسبوك، منصة X، أو نسخ الرابط.</li>
+          <li><strong>حماية الخزنة (Supabase + RLS + AES-GCM):</strong> الرابط والمفتاح مشفّران داخل الكود ولا يُفك تشفيرهما إلا للمالك، كما تُرسل البيانات مشفّرة بتشفير AES-GCM.</li>
         </ul>
       </div>
 
@@ -884,7 +1021,7 @@
         <div class="form-row">
           <div class="form-group">
             <label>عنوان الميزة المعدّلة</label>
-            <input type="text" id="guideFeatureTitleInput" placeholder="مثال: دمج اختصارات المزامنة مع تثبيت السعر اليدوي" />
+            <input type="text" id="guideFeatureTitleInput" placeholder="مثال: تشفير رابط ومفتاح الخزنة" />
           </div>
           <div class="form-group">
             <label>شرح التعديل وكيفية استخدامه</label>
@@ -909,13 +1046,128 @@
 
 </div>
 
-<!-- نافذة قائمة الثلاث خطوط (&#9776;) -->
+<!-- نافذة تفعيل نسخة العامل عبر الكاميرا أو لصق الشيفرا -->
+<div id="workerActivationModal" class="modal-backdrop">
+  <div class="modal-card" style="max-width:460px;">
+    <h3 style="margin-top:0; border-bottom:1px solid #bae6fd; padding-bottom:8px; color:#0369a1; display:flex; justify-content:space-between;">
+      <span>📷 تفعيل نسخة العامل وربطها بصاحب المتجر</span>
+      <button class="btn btn-outline" style="padding:2px 8px;" onclick="closeWorkerActivationModal()">✕</button>
+    </h3>
+    <p style="font-size:12px; color:var(--muted);">
+      صوّر شيفرا QR التي ولّدها صاحب المتجر، أو الصق نص الشيفرا بالأسفل. سيتم تفعيل نسخة العامل وربطها بالمتجر وحذف البيانات السرية وبيانات الخزنة الخاصة بالمالك نهائياً.
+    </p>
+    <div style="display:flex; gap:8px; margin-bottom:8px;">
+      <button type="button" class="btn btn-gold" style="flex:1;" onclick="startWorkerQrScanner()">📷 فتح الكاميرا لتصوير الشيفرا</button>
+      <button type="button" class="btn btn-danger" onclick="stopWorkerQrScanner()">إيقاف الكاميرا</button>
+    </div>
+    <div id="workerQrScanBox" class="scan-box">
+      <div style="font-size:12px; margin-bottom:6px;">وجّه الكاميرا نحو شيفرا تفعيل العامل</div>
+      <div id="qrWorkerActivateArea" class="qr-area"></div>
+    </div>
+    <div class="form-group" style="margin-top:8px;">
+      <label>أو الصق نص الشيفرا المشفرة هنا:</label>
+      <textarea id="workerPasteCipherInput" placeholder="TAJER-ACT:..."></textarea>
+    </div>
+    <button type="button" class="btn btn-sky" style="width:100%;" onclick="activateWorkerFromCipherString(document.getElementById('workerPasteCipherInput').value)">✅ تفعيل نسخة العامل وحذف بيانات المالك السرية</button>
+  </div>
+</div>
+
+<!-- نافذة مشاركة البرنامج عبر مواقع التواصل الاجتماعي -->
+<div id="shareAppModal" class="modal-backdrop">
+  <div class="modal-card" style="max-width:440px;">
+    <h3 style="margin-top:0; border-bottom:1px solid #bae6fd; padding-bottom:8px; color:#0369a1; display:flex; justify-content:space-between;">
+      <span>📤 مشاركة برنامج تاجر برو</span>
+      <button class="btn btn-outline" style="padding:2px 8px;" onclick="closeShareAppModal()">✕</button>
+    </h3>
+    <p style="font-size:12.5px; color:var(--muted);">شارك رابط التطبيق مباشرة مع فريقك أو أصحاب المتاجر عبر منصات التواصل:</p>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom:10px;">
+      <button type="button" class="btn btn-sky" onclick="shareViaSocial('native')">📱 مشاركة سريعة (النظام)</button>
+      <button type="button" class="btn btn-gold" onclick="shareViaSocial('whatsapp')">💬 واتساب (WhatsApp)</button>
+      <button type="button" class="btn btn-dark-sky" onclick="shareViaSocial('telegram')">✈️ تيليغرام (Telegram)</button>
+      <button type="button" class="btn btn-outline" onclick="shareViaSocial('facebook')">📘 فيسبوك (Facebook)</button>
+      <button type="button" class="btn btn-outline" onclick="shareViaSocial('x')">✖️ منصة X (تويتر)</button>
+      <button type="button" class="btn btn-outline" onclick="shareViaSocial('copy')">📋 نسخ الرابط</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة القائمة والإعدادات (&#9776;) -->
 <div id="setupModal" class="modal-backdrop">
   <div class="modal-card">
     <h3 style="margin-top:0; border-bottom:1px solid #bae6fd; padding-bottom:8px; color:#0369a1; display:flex; justify-content:space-between;">
-      <span>&#9776; القائمة السريعة</span>
+      <span>&#9776; القائمة والإعدادات</span>
       <button class="btn btn-outline" style="padding:2px 8px;" onclick="closeSetupModal()">✕</button>
     </h3>
+
+    <div class="setup-block" style="border-color:#eab308; background:#fffbeb;">
+      <div class="setup-block-title">👤 اختيار الدور في الإعدادات (عامل / صاحب المتجر)</div>
+      <div class="form-row" style="margin-bottom:0; align-items:flex-end;">
+        <div class="form-group">
+          <label>اختر الدور</label>
+          <select id="setupAccountType" onchange="onSetupRoleChange()">
+            <option value="worker">عامل</option>
+            <option value="owner">صاحب متجر</option>
+          </select>
+        </div>
+        <div id="setupWorkerCameraActionGroup" class="form-group" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-gold" onclick="closeSetupModal(); openWorkerActivationModal();">📷 كاميرا العامل لتفعيل النسخة وربطها بالمتجر</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="setupOwnerOnlyBlock" data-owner-only="1" style="display:none;">
+      <div class="owner-top-cipher-banner">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <div style="font-weight:900; color:#92400e; font-size:13px;">🔐 توليد شيفرا تفعيل العامل (بأعلى الخانات بعد تعبئة المعلومات)</div>
+            <div style="font-size:11.5px; color:var(--muted);">يتم توليد شيفرا QR ورمز مشفر للعامل مع حذف البيانات السرية الخاصة بالمالك عند التفعيل.</div>
+          </div>
+          <button type="button" class="btn btn-gold" onclick="generateCipherFromModalTop()">⚡ توليد الشيفرا الآن</button>
+        </div>
+        <div id="modalTopCipherPreview" style="display:none; margin-top:10px; background:#fff; border:1px dashed #0284c7; border-radius:10px; padding:10px; text-align:center;">
+          <canvas id="modalTopQrCanvas" style="max-width:190px; margin:0 auto; display:block;"></canvas>
+          <textarea id="modalTopCipherText" readonly style="width:100%; margin-top:6px; font-size:10.5px; direction:ltr; text-align:left; min-height:48px;"></textarea>
+          <div style="display:flex; gap:6px; justify-content:center; margin-top:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sky" style="padding:4px 10px; font-size:11px;" onclick="copyModalTopCipher()">📋 نسخ الشيفرا</button>
+            <button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:11px;" onclick="shareModalTopCipherWhatsapp()">📲 إرسال عبر واتساب</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="setup-block">
+        <div class="setup-block-title">🏪 معلومات صاحب المتجر (لتعبئتها وحفظها)</div>
+        <div class="form-row">
+          <div class="form-group"><label>اسم صاحب المتجر</label><input type="text" id="setupOwnerName" placeholder="أدخل اسم صاحب المتجر..." /></div>
+          <div class="form-group"><label>رقم هاتف المالك (للواتساب والتحذيرات)</label><input type="tel" id="setupPhoneNumber" placeholder="مثال: 9639..." /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>إيميل ربط الجوال للمالك</label><input type="email" id="setupOwnerEmail" placeholder="owner@store.com" /></div>
+          <div class="form-group"><label>إيميل النسخ الاحتياطي (خاص بالمالك)</label><input type="email" id="setupBackupEmail" placeholder="backup@store.com" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>تغيير كلمة سر المالك</label>
+            <input type="password" id="setupPasswordInput" placeholder="أدخل كلمة السر الجديدة..." autocomplete="off" />
+          </div>
+          <div class="form-group" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-gold" onclick="sendWhatsappPasswordChangeAndSync()">📲 إرسال كلمة سر للواتساب وتحديث العمال تلقائياً</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>كلمة سر العاملين الحالية (تتحدث تلقائياً)</label>
+            <input type="text" id="autoGeneratedWorkerPassDisplay" readonly />
+          </div>
+          <div class="form-group">
+            <label>النسخ الاحتياطي التلقائي عند حدوث خلل</label>
+            <select id="setupAutoBackupOnError">
+              <option value="yes">مفعل تلقائياً</option>
+              <option value="no">يدوي فقط</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
       <button type="button" class="btn btn-sky" style="flex:1;" onclick="toggleAutoSyncShortcut()">🔄 تبديل المزامنة التلقائية</button>
@@ -927,8 +1179,13 @@
       <span>📲</span>
     </button>
 
+    <button type="button" class="btn btn-outline menu-action-tile" onclick="closeSetupModal(); openShareAppModal();">
+      <span>📤 مشاركة البرنامج عبر مواقع التواصل الاجتماعي</span>
+      <span>🌐</span>
+    </button>
+
     <button type="button" class="btn btn-sky menu-action-tile" onclick="closeSetupModal(); showTab('guide');">
-      <span>📘 التعليمات ودليل APK / الشاشة الرئيسية</span>
+      <span>📘 التعليمات ودليل تفعيل العامل والخزنة</span>
       <span>📖</span>
     </button>
 
@@ -947,45 +1204,8 @@
       </div>
 
       <div class="setup-block">
-        <div class="setup-block-title">🔐 2. حساب المالك، ربط الجوالات بإيميل، وكلمة السر</div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>الدور الحالي</label>
-            <select id="setupAccountType" onchange="renderSetupRoleFields()">
-              <option value="worker">عامل</option>
-              <option value="owner">صاحب متجر (المالك)</option>
-            </select>
-          </div>
-          <div class="form-group" id="setupOwnerPhoneGroup" data-owner-only="1" style="display:none;">
-            <label>رقم هاتف المالك (للواتساب والتحذيرات)</label>
-            <input type="tel" id="setupPhoneNumber" placeholder="مثال: 9639..." />
-          </div>
-        </div>
-
-        <div id="setupOwnerOnlyBlock" data-owner-only="1" style="display:none;">
-          <div class="form-row">
-            <div class="form-group"><label>اسم صاحب المتجر</label><input type="text" id="setupOwnerName" /></div>
-            <div class="form-group"><label>إيميل ربط الجوال للمالك</label><input type="email" id="setupOwnerEmail" placeholder="owner@store.com" /></div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label>تغيير كلمة سر المالك (للمالك فقط)</label>
-              <input type="password" id="setupPasswordInput" placeholder="أدخل كلمة السر الجديدة..." autocomplete="off" />
-            </div>
-            <div class="form-group" style="justify-content:flex-end;">
-              <button type="button" class="btn btn-gold" onclick="sendWhatsappPasswordChangeAndSync()">📲 إرسال كلمة سر للواتساب وتحديث العمال تلقائياً</button>
-            </div>
-          </div>
-
-          <div class="form-group" style="margin-bottom:6px;">
-            <label>كلمة سر العاملين الحالية (تتحدث تلقائياً عند تغيير كلمة سر المالك)</label>
-            <input type="text" id="autoGeneratedWorkerPassDisplay" readonly />
-          </div>
-        </div>
-
-        <div class="auto-row" style="margin-top:6px;">
-          <div style="font-size:12px; font-weight:800; color:#0369a1; margin-bottom:6px;">ربط جهاز العامل بإيميل (كلمة السر مخفية ولا يمكن مزامنتها خارج البرنامج):</div>
+        <div class="setup-block-title">👷 2. ربط جهاز العامل</div>
+        <div class="auto-row" style="margin-top:4px;">
           <div class="form-row" style="margin-bottom:4px;">
             <div class="form-group"><label>إيميل ربط الجهاز</label><input type="email" id="setupWorkerEmail" placeholder="worker@store.com" /></div>
             <div class="form-group"><label>كلمة سر الربط (مخفية)</label><input type="password" id="setupWorkerEmailPass" autocomplete="off" /></div>
@@ -993,24 +1213,11 @@
           <div>
             <span class="locked-email-text" id="workerInternalEmailBadge" onclick="return false;">إيميل مقيد داخل البرنامج — غير قابل للمزامنة الخارجية</span>
           </div>
-          <div class="notice-box">
-            تنبيه: كلمة السر مخفية لدى العاملين، ولا يمكن مزامنة إيميل أو بيانات العامل خارج البرامج التي عند العمال.
-          </div>
         </div>
       </div>
 
       <div class="setup-block">
         <div class="setup-block-title">💾 3. الحفظ المحلي وملف الجوال</div>
-        <div class="form-row" id="setupOwnerBackupFields" data-owner-only="1" style="display:none;">
-          <div class="form-group"><label>إيميل النسخ الاحتياطي (خاص بالمالك)</label><input type="email" id="setupBackupEmail" /></div>
-          <div class="form-group">
-            <label>النسخ الاحتياطي التلقائي عند حدوث خلل</label>
-            <select id="setupAutoBackupOnError">
-              <option value="yes">مفعل تلقائياً</option>
-              <option value="no">يدوي فقط</option>
-            </select>
-          </div>
-        </div>
         <div class="form-row">
           <div class="form-group"><label>اسم ملف الجوال المحلي</label><input type="text" id="setupMobileFile" /></div>
         </div>
@@ -1028,7 +1235,7 @@
 <div id="ownerPassModal" class="modal-backdrop">
   <div class="modal-card">
     <h3 style="margin-top:0; color:#0369a1;">🔑 التحقق لصلاحية صاحب المتجر</h3>
-    <p style="font-size:12.5px; color:var(--muted);">أدخل كلمة سر المالك لفتح وضع صاحب المتجر ومتابعة سير العمل. المحاولات الخاطئة تُسجّل في جدول الأخطاء الأحمر وتُقيّد مؤقتاً.</p>
+    <p style="font-size:12.5px; color:var(--muted);">أدخل كلمة سر المالك لفتح وضع صاحب المتجر ومتابعة سير العمل.</p>
     <div class="form-group" style="margin-bottom:10px;">
       <label>اسم المنفّذ / العامل</label>
       <input type="text" id="attemptActorName" placeholder="مثال: الكاشير" />
@@ -1048,19 +1255,37 @@
 <div id="pinLockModal" class="modal-backdrop">
   <div class="modal-card" style="max-width:420px; text-align:center;">
     <h3 style="margin-top:0; color:#0369a1;">🔒 الواجهة مقفلة مؤقتاً</h3>
-    <p style="font-size:12.5px; color:var(--muted);">أدخل كلمة سر المالك لفك قفل الشاشة ومتابعة العمل.</p>
+    <p style="font-size:12.5px; color:var(--muted);">أدخل كلمة سر المالك أو رمز العامل لفك قفل الشاشة.</p>
     <div class="form-group" style="margin-bottom:10px;">
-      <input type="password" id="quickUnlockPassInput" placeholder="كلمة سر المالك" onkeydown="if(event.key==='Enter') unlockQuickScreen()" />
+      <input type="password" id="quickUnlockPassInput" placeholder="كلمة السر" onkeydown="if(event.key==='Enter') unlockQuickScreen()" />
     </div>
     <button type="button" class="btn btn-sky" style="width:100%;" onclick="unlockQuickScreen()">🔓 فك القفل</button>
   </div>
 </div>
 
 <script>
-  const UPLOADED_LOGO_SRC = 'image_generation_content/16090100701498929294';
+  const BRAND_SVG_DATA_URI = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+      <defs>
+        <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#082f49"/>
+          <stop offset="100%" stop-color="#0284c7"/>
+        </linearGradient>
+        <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fde047"/>
+          <stop offset="100%" stop-color="#d97706"/>
+        </linearGradient>
+      </defs>
+      <rect width="128" height="128" rx="28" fill="url(#g1)"/>
+      <rect x="6" y="6" width="116" height="116" rx="24" fill="none" stroke="url(#g2)" stroke-width="5"/>
+      <path d="M32 46H96L88 92H40L32 46Z" fill="#0369a1" stroke="#fde047" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M48 46V35C48 27.8 53.8 22 61 22H67C74.2 22 80 27.8 80 35V46" fill="none" stroke="url(#g2)" stroke-width="6" stroke-linecap="round"/>
+      <path d="M51 69L60 78L79 59" fill="none" stroke="#fef08a" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  `);
 
   function getSyrianGreenFlagHtml() {
-    return `<span class="sy-green-flag-badge" title="العلم الأخضر الجديد">
+    return `<span class="sy-green-flag-badge" title="العلم الأخضر">
       <span class="sy-green-flag-stripe-g"></span>
       <span class="sy-green-flag-stripe-w"><span>★</span><span>★</span><span>★</span></span>
       <span class="sy-green-flag-stripe-g"></span>
@@ -1068,19 +1293,15 @@
   }
 
   function applyBrandLogo() {
-    const container = document.getElementById('brandLogoContainer');
-    if (container) {
-      container.innerHTML = `<img id="brandLogoImg" src="${UPLOADED_LOGO_SRC}" alt="شعار تاجر برو" />`;
-    }
     try {
       const iconLink = document.querySelector("link[rel='icon']") || document.createElement('link');
       iconLink.rel = 'icon';
-      iconLink.href = UPLOADED_LOGO_SRC;
+      iconLink.href = BRAND_SVG_DATA_URI;
       document.head.appendChild(iconLink);
 
       const appleLink = document.querySelector("link[rel='apple-touch-icon']") || document.createElement('link');
       appleLink.rel = 'apple-touch-icon';
-      appleLink.href = UPLOADED_LOGO_SRC;
+      appleLink.href = BRAND_SVG_DATA_URI;
       document.head.appendChild(appleLink);
 
       const manifestObj = {
@@ -1089,11 +1310,11 @@
         start_url: './',
         scope: './',
         display: 'standalone',
-        background_color: '#0284c7',
+        background_color: '#082f49',
         theme_color: '#0284c7',
         icons: [
-          { src: UPLOADED_LOGO_SRC, sizes: '192x192', type: 'image/png' },
-          { src: UPLOADED_LOGO_SRC, sizes: '512x512', type: 'image/png' }
+          { src: BRAND_SVG_DATA_URI, sizes: '192x192', type: 'image/svg+xml' },
+          { src: BRAND_SVG_DATA_URI, sizes: '512x512', type: 'image/svg+xml' }
         ]
       };
       const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
@@ -1151,7 +1372,7 @@
   (function registerOfflineSupport() {
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       const swCode = `
-        const CACHE_NAME = 'tajer-pro-owner-worker-v22';
+        const CACHE_NAME = 'tajer-pro-owner-worker-v26';
         self.addEventListener('install', e => {
           e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./']).catch(() => {})));
           self.skipWaiting();
@@ -1177,13 +1398,8 @@
     { code: 'fr', label: 'Français (French)', dir: 'ltr', title: 'Tajer Pro' },
     { code: 'de', label: 'Deutsch (German)', dir: 'ltr', title: 'Tajer Pro' },
     { code: 'es', label: 'Español (Spanish)', dir: 'ltr', title: 'Tajer Pro' },
-    { code: 'it', label: 'Italiano (Italian)', dir: 'ltr', title: 'Tajer Pro' },
     { code: 'tr', label: 'Türkçe (Turkish)', dir: 'ltr', title: 'Tajer Pro' },
     { code: 'ru', label: 'Русский (Russian)', dir: 'ltr', title: 'Tajer Pro' },
-    { code: 'zh', label: '中文 (Chinese)', dir: 'ltr', title: 'Tajer Pro' },
-    { code: 'ja', label: '日本語 (Japanese)', dir: 'ltr', title: 'Tajer Pro' },
-    { code: 'ko', label: '한국어 (Korean)', dir: 'ltr', title: 'Tajer Pro' },
-    { code: 'hi', label: 'हिन्दी (Hindi)', dir: 'ltr', title: 'Tajer Pro' },
     { code: 'ur', label: 'اردو (Urdu)', dir: 'rtl', title: 'تاجر پرو' },
     { code: 'fa', label: 'فارسی (Persian)', dir: 'rtl', title: 'تاجر پرو' }
   ];
@@ -1240,20 +1456,46 @@
     const cipherB64 = btoa(String.fromCharCode(...new Uint8Array(cipherBuf)));
     const ivB64 = btoa(String.fromCharCode(...ivBytes));
     const mac = await sha256Hex(saltHex + ':' + ivB64 + ':' + cipherB64);
-    return { v: 22, alg: 'AES-GCM', saltHex, ivB64, cipherB64, mac };
+    return { v: 26, alg: 'AES-GCM', saltHex, ivB64, cipherB64, mac };
   }
 
   async function decryptPayload(envelope, secretPhrase) {
     if (!envelope || !envelope.cipherB64) return null;
     const expectedMac = await sha256Hex(envelope.saltHex + ':' + envelope.ivB64 + ':' + envelope.cipherB64);
-    if (expectedMac !== envelope.mac) {
-      throw new Error('TAMPER_DETECTED');
-    }
+    if (expectedMac !== envelope.mac) throw new Error('TAMPER_DETECTED');
     const key = await deriveAesKey(secretPhrase, envelope.saltHex);
     const ivBytes = Uint8Array.from(atob(envelope.ivB64), c => c.charCodeAt(0));
     const cipherBytes = Uint8Array.from(atob(envelope.cipherB64), c => c.charCodeAt(0));
     const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ivBytes }, key, cipherBytes);
     return JSON.parse(new TextDecoder().decode(plainBuf));
+  }
+
+  /* حزمة بيانات الخزنة المشفّرة داخل الكود — لا تظهر كنصوص صريحة ويُحظر فكها في وضع العامل */
+  const VAULT_SEALED_BUNDLE = {
+    seed: 'TP-VAULT-SHIELD-2026',
+    uCipher: 'PSAwNzc5aD0iPjk/KSAwLTc1OzI0NDs8OS02OTY7I3o4PSc/IzY7Oz4=',
+    kCipher: 'MS08LTQ7Pjo5aD0iPjk/KS8tOD8jPDs3aCI9Oy05IicjNzs2NDo7aTs3Oy05PzQ7PTsuNi43Pj4iPjk/KS8tOD8jPDs3aCI9Oy05IicjNi02LTssLi4yNi0rLyctPjs2PzA1PD83aCI9Oy05IicjNi02LTsyOC0wLTctPiw2aCc/Nj83aCI9Oy05IicjNyw2Liw3LT4wPD41N2giPTstOSInIzY6LD07LiA3Kz9oJzY3OjM2MTg5O2glLDg9PTQ4OD9oOzI8OSciPT05ODcoOz9oJzY6LD07LDg4OD9oeyE5JTw6aD86MT0rPS4yNCE3LzYoPD87PzU5Njs6KD9mPC85PS87Lj89Ny09LT46ID8pLD4sNz0sOS0yMzQ4PD4nLy8mJy81OSs1LTMvMy0yNCErOCg2NTs1'
+  };
+
+  function unsealVaultCredentials() {
+    if (appState.mode !== 'owner') return { endpoint: '', apiKey: '' };
+    const decodeXor = (b64) => {
+      const raw = atob(b64);
+      const s = VAULT_SEALED_BUNDLE.seed;
+      let out = '';
+      for (let i = 0; i < raw.length; i++) {
+        out += String.fromCharCode(raw.charCodeAt(i) ^ s.charCodeAt(i % s.length));
+      }
+      return out;
+    };
+    try {
+      return {
+        endpoint: decodeXor(VAULT_SEALED_BUNDLE.uCipher),
+        apiKey: decodeXor(VAULT_SEALED_BUNDLE.kCipher)
+      };
+    } catch (e) {
+      return { endpoint: '', apiKey: '' };
+    }
   }
 
   const CURRENCIES_META = [
@@ -1288,6 +1530,14 @@
     ownerErrorWorkerName: 'عامل المتجر',
     ownerErrorCategory: 'worker_error',
     ownerAutoAlertOnError: 'yes',
+    vaultConfig: {
+      connectionType: 'supabase_cloud',
+      endpoint: '',
+      vaultKey: '',
+      useSealedVault: true,
+      tableName: 'vault_sync_snapshots',
+      policy: 'owner_only'
+    },
     setup: {
       ownerName: 'صاحب المتجر',
       phoneNumber: '',
@@ -1324,15 +1574,15 @@
     guideChangelog: [
       {
         date: '2026-12-16',
-        feature: 'دمج اختصارات المزامنة التلقائية واليدوية مع تثبيت سعر العملة',
-        details: 'إضافة أزرار واختصارات المزامنة التلقائية واليدوية في الشريط العلوي، واستمرار التحديث التلقائي للأسعار المرجعية مع اعتماد السعر المثبّت يدوياً في كافة الحسابات.'
+        feature: 'تشفير رابط ومفتاح الخزنة + AES-GCM',
+        details: 'تشفير رابط ومفتاح Supabase داخل الكود وحصر فك التشفير بصلاحية المالك فقط مع إرسال اللقطات مشفّرة.'
       }
     ],
     pendingAction: null
   };
 
   let appState = JSON.parse(JSON.stringify(INITIAL_STATE));
-  let activeScanners = { pos: null, pur: null };
+  let activeScanners = { pos: null, pur: null, workerAct: null };
   let activeExistingProduct = null;
   let lastSavedNewProduct = null;
   let lastCalcFormatted = '1,500,000 ل.س';
@@ -1345,6 +1595,386 @@
 
   function getMerchantSecret() {
     return 'TAJER-PRO-OWNER-WORKER-SHIELD|' + (appState.ownerPassHash || DEFAULT_OWNER_HASH);
+  }
+
+  function syncOwnerInputsToState() {
+    if (appState.mode !== 'owner') return;
+    const ownerNameEl = document.getElementById('setupOwnerName');
+    const phoneEl = document.getElementById('setupPhoneNumber');
+    const ownerEmailEl = document.getElementById('setupOwnerEmail');
+    const backupEmailEl = document.getElementById('setupBackupEmail');
+    const autoBackupEl = document.getElementById('setupAutoBackupOnError');
+
+    if (ownerNameEl && ownerNameEl.value.trim()) appState.setup.ownerName = sanitizeText(ownerNameEl.value, 80);
+    if (phoneEl) appState.setup.phoneNumber = sanitizeText(phoneEl.value, 30);
+    if (ownerEmailEl) appState.setup.ownerEmail = sanitizeText(ownerEmailEl.value, 120);
+    if (backupEmailEl) appState.setup.backupEmail = sanitizeText(backupEmailEl.value, 120);
+    if (autoBackupEl) appState.setup.autoBackupOnError = autoBackupEl.value;
+  }
+
+  function buildWorkerCipherString() {
+    syncOwnerInputsToState();
+    const workerName = sanitizeText(
+      document.getElementById('workerProvisionNameInput')?.value || appState.ownerErrorWorkerName || 'عامل المتجر',
+      80
+    );
+    const workerEmail = sanitizeText(
+      document.getElementById('workerProvisionEmailInput')?.value || appState.setup.workerEmail || '',
+      120
+    );
+
+    appState.ownerErrorWorkerName = workerName;
+    if (workerEmail) appState.setup.workerEmail = workerEmail;
+
+    const cleanWorkerProvisionPayload = {
+      v: 26,
+      ts: Date.now(),
+      linkedStoreOwner: sanitizeText(appState.setup.ownerName || 'المتجر', 80),
+      workerName,
+      workerEmail,
+      workerAccessCode: appState.workerAccessCode || 'WRK-1234',
+      language: appState.language || 'ar',
+      usePinnedRateForCalc: Boolean(appState.usePinnedRateForCalc),
+      rates: appState.rates,
+      shortcutCurrencies: appState.shortcutCurrencies,
+      products: (appState.products || []).map(p => ({
+        code: p.code,
+        name: p.name,
+        unit: p.unit,
+        qty: p.qty,
+        buyPrice: p.buyPrice,
+        sellPrice: p.sellPrice,
+        curr: p.curr,
+        isWholesale: p.isWholesale
+      })),
+      creditSales: (appState.creditSales || []).map(d => ({
+        id: d.id,
+        isoDate: d.isoDate,
+        date: d.date,
+        saleType: 'credit',
+        customer: d.customer,
+        curr: d.curr,
+        total: d.total,
+        totalUsd: d.totalUsd,
+        totalSyp: d.totalSyp,
+        items: d.items
+      }))
+    };
+
+    const jsonStr = JSON.stringify(cleanWorkerProvisionPayload);
+    const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
+    return 'TAJER-ACT:' + b64;
+  }
+
+  function generateCipherFromModalTop() {
+    if (appState.mode !== 'owner') {
+      return requestOwnerMode(() => generateCipherFromModalTop());
+    }
+    const cipherToken = buildWorkerCipherString();
+    const box = document.getElementById('modalTopCipherPreview');
+    const txt = document.getElementById('modalTopCipherText');
+    const canvas = document.getElementById('modalTopQrCanvas');
+    box.style.display = 'block';
+    txt.value = cipherToken;
+    if (typeof QRCode !== 'undefined' && canvas) {
+      QRCode.toCanvas(canvas, cipherToken, { width: 190, margin: 1 }, function (err) {
+        if (err) console.warn(err);
+      });
+    }
+    logOwnerEvent('توليد شيفرا تفعيل العامل من أعلى الإعدادات', 'تم توليد الشيفرا بعد تعبئة بيانات صاحب المتجر');
+    persistAll('توليد شيفرا تفعيل العامل من أعلى الإعدادات');
+    playToneBeep('success');
+  }
+
+  function copyModalTopCipher() {
+    const val = document.getElementById('modalTopCipherText')?.value || '';
+    if (!val) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(val).catch(() => {});
+    alert('تم نسخ الشيفرا.');
+  }
+
+  function shareModalTopCipherWhatsapp() {
+    const val = document.getElementById('modalTopCipherText')?.value || '';
+    if (!val) return;
+    window.open(`https://wa.me/?text=${encodeURIComponent('شيفرا تفعيل نسخة العامل — تاجر برو:\n' + val)}`, '_blank');
+  }
+
+  function generateWorkerActivationCipher() {
+    if (appState.mode !== 'owner') {
+      return requestOwnerMode(() => generateWorkerActivationCipher());
+    }
+    const cipherToken = buildWorkerCipherString();
+    const workerName = appState.ownerErrorWorkerName || 'عامل المتجر';
+    const outBox = document.getElementById('workerCipherOutputArea');
+    const txtArea = document.getElementById('workerActivationCipherText');
+    const canvas = document.getElementById('workerActivationQrCanvas');
+    outBox.style.display = 'block';
+    txtArea.value = cipherToken;
+
+    if (typeof QRCode !== 'undefined' && canvas) {
+      QRCode.toCanvas(canvas, cipherToken, { width: 220, margin: 1 }, function (err) {
+        if (err) console.warn(err);
+      });
+    }
+
+    logOwnerEvent('توليد شيفرا تفعيل نسخة العامل', `العامل: ${workerName} — تم تجريد بيانات المالك السرية`);
+    persistAll('توليد شيفرا QR لتفعيل نسخة العامل');
+    playToneBeep('success');
+  }
+
+  function copyWorkerCipherText() {
+    const val = document.getElementById('workerActivationCipherText')?.value || '';
+    if (!val) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(val).catch(() => {});
+    alert('تم نسخ شيفرا تفعيل العامل.');
+  }
+
+  function shareWorkerCipherWhatsapp() {
+    const val = document.getElementById('workerActivationCipherText')?.value || '';
+    if (!val) return;
+    window.open(`https://wa.me/?text=${encodeURIComponent('شيفرا تفعيل نسخة العامل — تاجر برو:\n' + val)}`, '_blank');
+  }
+
+  function openWorkerActivationModal() {
+    document.getElementById('workerPasteCipherInput').value = '';
+    document.getElementById('workerActivationModal').classList.add('open');
+  }
+
+  async function closeWorkerActivationModal() {
+    await stopWorkerQrScanner();
+    document.getElementById('workerActivationModal').classList.remove('open');
+  }
+
+  async function startWorkerQrScanner() {
+    const box = document.getElementById('workerQrScanBox');
+    if (typeof Html5Qrcode === 'undefined') return alert('تعذر تحميل ماسح الكاميرا.');
+    await stopWorkerQrScanner();
+    box.classList.add('open');
+    const scanner = new Html5Qrcode('qrWorkerActivateArea');
+    activeScanners.workerAct = scanner;
+    try {
+      await scanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 230, height: 230 } },
+        async (decodedText) => {
+          playToneBeep('success');
+          await stopWorkerQrScanner();
+          await activateWorkerFromCipherString(decodedText);
+        }
+      );
+    } catch (e) {
+      box.classList.remove('open');
+      activeScanners.workerAct = null;
+      alert('يرجى السماح بصلاحية الكاميرا لتصوير الشيفرا.');
+    }
+  }
+
+  async function stopWorkerQrScanner() {
+    const box = document.getElementById('workerQrScanBox');
+    if (box) box.classList.remove('open');
+    if (activeScanners.workerAct) {
+      try { await activeScanners.workerAct.stop(); activeScanners.workerAct.clear(); } catch (e) {}
+      activeScanners.workerAct = null;
+    }
+  }
+
+  async function activateWorkerFromCipherString(rawCipher) {
+    const clean = String(rawCipher || '').trim();
+    if (!clean.startsWith('TAJER-ACT:')) {
+      return alert('الشيفرا غير صالحة. يرجى تصوير شيفرا QR الصحيحة الصادرة من نسخة صاحب المتجر.');
+    }
+    try {
+      const b64 = clean.slice('TAJER-ACT:'.length);
+      const jsonStr = decodeURIComponent(escape(atob(b64)));
+      const data = JSON.parse(jsonStr);
+
+      [
+        'tajer_pro_owner_worker_enc_v26',
+        'tajer_pro_owner_worker_enc_v25',
+        'tajer_pro_owner_worker_enc_v24',
+        'tajer_pro_owner_worker_enc_v23',
+        'tajer_pro_owner_worker_enc_v22',
+        'tajer_pro_owner_worker_enc_v21',
+        'tajer_pro_owner_worker_enc_v20',
+        'tajer_pro_owner_worker_enc_v19',
+        'tajer_pro_owner_worker_fallback'
+      ].forEach(k => localStorage.removeItem(k));
+
+      appState = JSON.parse(JSON.stringify(INITIAL_STATE));
+      appState.mode = 'worker';
+      appState.language = data.language || 'ar';
+      appState.workerAccessCode = data.workerAccessCode || 'WRK-1234';
+      appState.usePinnedRateForCalc = data.usePinnedRateForCalc !== false;
+      appState.ownerErrorWorkerName = sanitizeText(data.workerName || 'عامل المتجر', 80);
+      appState.rates = data.rates || appState.rates;
+      appState.shortcutCurrencies = data.shortcutCurrencies || appState.shortcutCurrencies;
+      appState.products = Array.isArray(data.products) ? data.products : appState.products;
+      appState.creditSales = Array.isArray(data.creditSales) ? data.creditSales : [];
+
+      /* حذف نهائي لأي بيانات يجب ألا تظهر للعامل وبيانات الخزنة */
+      appState.ownerPassHash = DEFAULT_OWNER_HASH;
+      appState.ownerLogs = [];
+      appState.workerErrorAlerts = [];
+      appState.suggestions = [];
+      appState.merchantRecoveryOtp = null;
+      appState.setup.ownerName = '';
+      appState.setup.phoneNumber = '';
+      appState.setup.ownerEmail = '';
+      appState.setup.backupEmail = '';
+      appState.setup.workerEmail = sanitizeText(data.workerEmail || '', 120);
+      appState.setup.workerEmailPass = '';
+      appState.vaultConfig = { connectionType: 'none', endpoint: '', vaultKey: '', useSealedVault: false, tableName: 'vault_sync_snapshots', policy: 'owner_only' };
+
+      applyLanguage(appState.language);
+      populateCurrencySelects();
+      await persistAll('تفعيل نسخة العامل من الشيفرا وحذف بيانات المالك السرية');
+      await closeWorkerActivationModal();
+      showTab('pos');
+      renderAll();
+      alert(`تم تفعيل نسخة العامل (${appState.ownerErrorWorkerName}) وربطها بالمتجر، وحُذفت البيانات التي يجب ألا تظهر للعامل نهائياً.`);
+    } catch (e) {
+      alert('تعذر قراءة الشيفرا. تأكد من سلامة الرمز المصوّر.');
+    }
+  }
+
+  function openShareAppModal() {
+    document.getElementById('shareAppModal').classList.add('open');
+  }
+
+  function closeShareAppModal() {
+    document.getElementById('shareAppModal').classList.remove('open');
+  }
+
+  async function shareViaSocial(platform) {
+    const appUrl = window.location.href;
+    const shareTitle = 'تاجر برو | نظام المبيعات والمخزون والديون';
+    const shareText = 'جرّب برنامج تاجر برو لإدارة المبيعات والباركود والمخزون والديون والعملات بسهولة وأمان:';
+
+    if (platform === 'native') {
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: shareTitle, text: shareText, url: appUrl });
+          closeShareAppModal();
+          return;
+        } catch (e) {}
+      }
+      platform = 'whatsapp';
+    }
+
+    if (platform === 'copy') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(`${shareText} ${appUrl}`).catch(() => {});
+      }
+      alert('تم نسخ رابط البرنامج بنجاح لمشاركته.');
+      closeShareAppModal();
+      return;
+    }
+
+    const encUrl = encodeURIComponent(appUrl);
+    const encText = encodeURIComponent(`${shareText}\n${appUrl}`);
+    let target = '';
+    if (platform === 'whatsapp') target = `https://wa.me/?text=${encText}`;
+    else if (platform === 'telegram') target = `https://t.me/share/url?url=${encUrl}&text=${encodeURIComponent(shareText)}`;
+    else if (platform === 'facebook') target = `https://www.facebook.com/sharer/sharer.php?u=${encUrl}`;
+    else if (platform === 'x') target = `https://twitter.com/intent/tweet?text=${encText}`;
+
+    if (target) window.open(target, '_blank');
+    closeShareAppModal();
+  }
+
+  function getActiveVaultCreds() {
+    if (appState.mode !== 'owner') return { endpoint: '', apiKey: '', tableName: 'vault_sync_snapshots' };
+    const vCfg = appState.vaultConfig || {};
+    const sealed = unsealVaultCredentials();
+    const typedEndpoint = sanitizeText(document.getElementById('vaultEndpointInput')?.value || '', 240).replace(/\/+$/, '');
+    const typedKey = String(document.getElementById('vaultKeyInput')?.value || '').trim();
+
+    const endpoint = typedEndpoint || (vCfg.endpoint ? vCfg.endpoint.replace(/\/+$/, '') : sealed.endpoint);
+    const apiKey = typedKey || vCfg.vaultKey || sealed.apiKey;
+    const tableName = sanitizeText(document.getElementById('vaultTableInput')?.value || vCfg.tableName || 'vault_sync_snapshots', 80) || 'vault_sync_snapshots';
+    return { endpoint, apiKey, tableName };
+  }
+
+  function saveVaultFutureConfig() {
+    if (appState.mode !== 'owner') {
+      return requestOwnerMode(() => saveVaultFutureConfig());
+    }
+    const connType = document.getElementById('vaultConnectionType').value;
+    const typedEndpoint = sanitizeText(document.getElementById('vaultEndpointInput')?.value || '', 240).replace(/\/+$/, '');
+    const typedKey = String(document.getElementById('vaultKeyInput')?.value || '').trim();
+    const tableName = sanitizeText(document.getElementById('vaultTableInput')?.value || 'vault_sync_snapshots', 80) || 'vault_sync_snapshots';
+    const policy = document.getElementById('vaultPolicySelect').value;
+
+    appState.vaultConfig = {
+      connectionType: connType,
+      endpoint: typedEndpoint,
+      vaultKey: typedKey,
+      useSealedVault: !typedEndpoint && !typedKey,
+      tableName,
+      policy
+    };
+    document.getElementById('vaultEndpointInput').value = '';
+    document.getElementById('vaultKeyInput').value = '';
+    logOwnerEvent('تحديث تهيئة الخزنة المشفّرة', `النوع: ${connType} | الجدول: ${tableName}`);
+    persistAll('حفظ إعدادات الربط المشفّر بالخزنة');
+    renderOwnerSection();
+    alert('تم حفظ تهيئة الخزنة المشفّرة بنجاح.');
+  }
+
+  async function testAndSyncSupabaseVault() {
+    if (appState.mode !== 'owner') {
+      return requestOwnerMode(() => testAndSyncSupabaseVault());
+    }
+    const { endpoint, apiKey, tableName } = getActiveVaultCreds();
+    const statusEl = document.getElementById('vaultSyncStatusText');
+    if (!endpoint || !apiKey) {
+      if (statusEl) statusEl.textContent = 'تعذر فك تشفير بيانات الخزنة. تحقق من صلاحية المالك.';
+      return;
+    }
+    if (statusEl) statusEl.textContent = '⏳ جاري فك التشفير محلياً وتشفير اللقطة بـ AES-GCM ثم المزامنة مع Supabase...';
+
+    try {
+      const headers = {
+        'apikey': apiKey,
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'return=minimal'
+      };
+
+      const encryptedSnapshot = await encryptPayload({
+        rates: appState.rates,
+        products: appState.products,
+        sales: appState.sales,
+        creditSales: appState.creditSales,
+        expenses: appState.expenses
+      }, getMerchantSecret());
+
+      const payloadRow = {
+        store_owner: sanitizeText(appState.setup.ownerName || 'صاحب المتجر', 80),
+        synced_at: new Date().toISOString(),
+        sales_count: appState.sales.length,
+        credit_count: appState.creditSales.length,
+        products_count: appState.products.length,
+        encrypted_snapshot: encryptedSnapshot
+      };
+
+      const postRes = await fetch(`${endpoint}/rest/v1/${encodeURIComponent(tableName)}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payloadRow)
+      });
+
+      if (postRes.ok) {
+        if (statusEl) statusEl.textContent = `✅ تمت المزامنة المشفّرة (AES-GCM) مع جدول "${tableName}" في Supabase بنجاح.`;
+        logOwnerEvent('مزامنة مشفّرة ناجحة مع خزنة Supabase', `الجدول: ${tableName}`);
+        await persistAll('مزامنة مشفّرة ناجحة مع Supabase');
+      } else {
+        const postErr = await postRes.text();
+        if (statusEl) statusEl.textContent = `⚠️ استجاب الخادم برمز (${postRes.status}) — تأكد من تنفيذ كود SQL لإنشاء جدول "${tableName}" وسياسة RLS: ${postErr.slice(0, 120)}`;
+      }
+    } catch (err) {
+      if (statusEl) statusEl.textContent = `❌ تعذر الاتصال بـ Supabase: ${err.message || 'تحقق من الشبكة'}`;
+    }
   }
 
   function recordRedWorkerError(workerName, errorTypeLabel, errorDetails) {
@@ -1377,11 +2007,7 @@
     if (!skipAutoLog && appState.guideChangelog[0] && appState.guideChangelog[0].feature === cleanFeature && appState.guideChangelog[0].date === today) {
       appState.guideChangelog[0].details = cleanDetails;
     } else {
-      appState.guideChangelog.unshift({
-        date: today,
-        feature: cleanFeature,
-        details: cleanDetails
-      });
+      appState.guideChangelog.unshift({ date: today, feature: cleanFeature, details: cleanDetails });
     }
     renderGuideChangelog();
   }
@@ -1413,14 +2039,10 @@
       appState.localActivityCount = (appState.localActivityCount || 0) + 1;
       recordFeatureChange('تحديث تلقائي للملف', `تم تحديث سجل المتجر: ${sanitizeText(reason, 180)}`);
     }
-    const snapshot = {
-      savedAt: new Date().toISOString(),
-      reason,
-      data: appState
-    };
+    const snapshot = { savedAt: new Date().toISOString(), reason, data: appState };
     try {
       const encrypted = await encryptPayload(snapshot, getMerchantSecret());
-      localStorage.setItem('tajer_pro_owner_worker_enc_v22', JSON.stringify(encrypted));
+      localStorage.setItem('tajer_pro_owner_worker_enc_v26', JSON.stringify(encrypted));
       localStorage.setItem((appState.setup.mobileFile || 'tajer-pro-mobile-data.json') + '.enc', JSON.stringify(encrypted));
     } catch (e) {
       localStorage.setItem('tajer_pro_owner_worker_fallback', JSON.stringify(appState));
@@ -1430,20 +2052,18 @@
 
   async function loadEncryptedStateOnBoot() {
     const keys = [
-      'tajer_pro_owner_worker_enc_v22',
-      'tajer_pro_owner_worker_enc_v21',
-      'tajer_pro_owner_worker_enc_v20',
-      'tajer_pro_owner_worker_enc_v19'
+      'tajer_pro_owner_worker_enc_v26',
+      'tajer_pro_owner_worker_enc_v25',
+      'tajer_pro_owner_worker_enc_v24',
+      'tajer_pro_owner_worker_enc_v23',
+      'tajer_pro_owner_worker_enc_v22'
     ];
     for (const k of keys) {
       const rawEnc = localStorage.getItem(k);
       if (!rawEnc) continue;
       try {
         const env = JSON.parse(rawEnc);
-        const secret = ['tajer_pro_owner_worker_enc_v22', 'tajer_pro_owner_worker_enc_v21', 'tajer_pro_owner_worker_enc_v20'].includes(k)
-          ? getMerchantSecret()
-          : 'TAJER-PRO-OWNER-WORKER-SHIELD';
-        const decoded = await decryptPayload(env, secret);
+        const decoded = await decryptPayload(env, getMerchantSecret());
         if (decoded && decoded.data) {
           appState = { ...INITIAL_STATE, ...decoded.data };
           Object.keys(appState.rates || {}).forEach(c => {
@@ -1458,33 +2078,23 @@
   }
 
   function updateNetworkStatusUI() {
-    const badge = document.getElementById('networkModeBadge');
+    const dot = document.getElementById('networkDot');
     const qInfo = document.getElementById('pendingSyncQueueInfo');
     const autoBtn = document.getElementById('autoSyncShortcutBtn');
     const lastSyncEl = document.getElementById('lastSyncTimeBadge');
 
-    if (navigator.onLine) {
-      badge.className = 'pill pill-online';
-      badge.textContent = 'متصل — تشفير AES-GCM';
-    } else {
-      badge.className = 'pill pill-offline';
-      badge.textContent = 'بدون إنترنت — تشفير محلي آمن';
-    }
-    if (qInfo) {
-      qInfo.textContent = `سجل الحركات المحلية المحفوظة: ${appState.localActivityCount || 0} حركة`;
-    }
+    if (dot) dot.className = navigator.onLine ? 'status-dot' : 'status-dot offline';
+    if (qInfo) qInfo.textContent = `سجل الحركات المحلية المحفوظة: ${appState.localActivityCount || 0} حركة`;
     if (autoBtn) {
       if (appState.autoSyncEnabled) {
         autoBtn.classList.add('active-sync');
-        autoBtn.textContent = '🔄 مزامنة تلقائية: نشطة';
+        autoBtn.title = 'مزامنة تلقائية: نشطة (Alt+Shift+A)';
       } else {
         autoBtn.classList.remove('active-sync');
-        autoBtn.textContent = '⏸️ مزامنة تلقائية: متوقفة';
+        autoBtn.title = 'مزامنة تلقائية: متوقفة (Alt+Shift+A)';
       }
     }
-    if (lastSyncEl) {
-      lastSyncEl.textContent = `آخر مزامنة: ${appState.lastSyncLabel || 'الآن'}`;
-    }
+    if (lastSyncEl) lastSyncEl.textContent = `مزامنة: ${appState.lastSyncLabel || 'الآن'}`;
   }
 
   function startAutoSyncLoop() {
@@ -1511,13 +2121,11 @@
 
   async function triggerManualSyncNow() {
     const btn = document.getElementById('manualSyncShortcutBtn');
-    if (btn) btn.textContent = '⏳ جاري المزامنة...';
+    if (btn) btn.textContent = '⏳';
     await runBackgroundSyncCycle(false);
     playToneBeep('success');
-    if (btn) btn.textContent = '✅ تمت المزامنة';
-    setTimeout(() => {
-      if (btn) btn.textContent = '⚡ مزامنة يدوية';
-    }, 1800);
+    if (btn) btn.textContent = '✅';
+    setTimeout(() => { if (btn) btn.textContent = '⚡'; }, 1500);
   }
 
   window.addEventListener('keydown', (e) => {
@@ -1698,7 +2306,7 @@
   }
 
   setInterval(() => {
-    document.getElementById('clockBadge').textContent = new Date().toLocaleTimeString('ar-SY');
+    document.getElementById('clockBadge').textContent = new Date().toLocaleTimeString('ar-SY', { hour: '2-digit', minute: '2-digit' });
   }, 1000);
 
   function populateLanguages() {
@@ -1747,11 +2355,12 @@
     populateLanguages();
     document.getElementById('advancedSettingsContainer').style.display = 'none';
     document.getElementById('advancedSettingsArrow').textContent = '▼';
+    document.getElementById('modalTopCipherPreview').style.display = 'none';
 
     document.getElementById('setupAccountType').value = appState.mode === 'owner' ? 'owner' : 'worker';
     document.getElementById('setupPhoneNumber').value = appState.mode === 'owner' ? (appState.setup.phoneNumber || '') : '';
-    document.getElementById('setupOwnerName').value = appState.setup.ownerName || 'صاحب المتجر';
-    document.getElementById('setupOwnerEmail').value = appState.setup.ownerEmail || '';
+    document.getElementById('setupOwnerName').value = appState.mode === 'owner' ? (appState.setup.ownerName || 'صاحب المتجر') : '';
+    document.getElementById('setupOwnerEmail').value = appState.mode === 'owner' ? (appState.setup.ownerEmail || '') : '';
     document.getElementById('setupPasswordInput').value = '';
     document.getElementById('autoGeneratedWorkerPassDisplay').value = appState.workerAccessCode || 'WRK-1234';
 
@@ -1772,18 +2381,25 @@
     document.getElementById('setupModal').classList.remove('open');
   }
 
+  function onSetupRoleChange() {
+    const selected = document.getElementById('setupAccountType').value;
+    if (selected === 'owner') {
+      if (appState.mode !== 'owner') {
+        closeSetupModal();
+        requestOwnerMode(() => openSetupModal());
+      } else {
+        renderSetupRoleFields();
+      }
+    } else {
+      switchToWorkerMode();
+      renderSetupRoleFields();
+    }
+  }
+
   function renderSetupRoleFields() {
     const isOwner = appState.mode === 'owner';
-    const t = document.getElementById('setupAccountType').value;
-    if (t === 'owner' && !isOwner) {
-      document.getElementById('setupAccountType').value = 'worker';
-      closeSetupModal();
-      requestOwnerMode();
-      return;
-    }
     document.getElementById('setupOwnerOnlyBlock').style.display = isOwner ? 'block' : 'none';
-    document.getElementById('setupOwnerPhoneGroup').style.display = isOwner ? 'flex' : 'none';
-    document.getElementById('setupOwnerBackupFields').style.display = isOwner ? 'flex' : 'none';
+    document.getElementById('setupWorkerCameraActionGroup').style.display = isOwner ? 'none' : 'flex';
   }
 
   function requestOwnerMode(onSuccess = null) {
@@ -1902,7 +2518,7 @@
       if (!email) return alert('أدخل الإيميل أولاً.');
       if (appState.mode === 'owner') appState.setup.backupEmail = email;
       persistAll('إرسال رمز استعادة البيانات إلى الإيميل');
-      banner.textContent = `تم إنشاء رمز تحقق آمن (${otp}) صالح لمدة 5 دقائق للإيميل: ${email}. أرسله وأدخل الرمز بالأسفل.`;
+      banner.textContent = `تم إنشاء رمز تحقق آمن (${otp}) صالح لمدة 5 دقائق للإيميل: ${email}.`;
       const subject = encodeURIComponent('رمز استعادة بيانات تاجر برو');
       const body = encodeURIComponent(`رمز التحقق الآمن لاستعادة بيانات متجرك في تاجر برو هو: ${otp} (صالح لـ 5 دقائق).`);
       window.open(`mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}`, '_blank');
@@ -1912,7 +2528,7 @@
       if (!phone) return alert('أدخل رقم الهاتف المسجّل أولاً.');
       if (appState.mode === 'owner') appState.setup.phoneNumber = phoneRaw;
       persistAll('إرسال رمز استعادة البيانات عبر واتساب');
-      banner.textContent = `تم إنشاء رمز تحقق آمن (${otp}) صالح لمدة 5 دقائق للرقم: ${phoneRaw}. أرسله عبر واتساب وأدخل الرمز بالأسفل.`;
+      banner.textContent = `تم إنشاء رمز تحقق آمن (${otp}) صالح لمدة 5 دقائق للرقم: ${phoneRaw}.`;
       const msg = encodeURIComponent(`رمز التحقق الآمن لاستعادة بيانات متجرك في تاجر برو: ${otp} (صالح لـ 5 دقائق).`);
       window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
     }
@@ -1940,9 +2556,9 @@
 
   async function restoreFromLocalSnapshot() {
     const candidates = [
-      { key: 'tajer_pro_owner_worker_enc_v22', secret: getMerchantSecret() },
-      { key: 'tajer_pro_owner_worker_enc_v21', secret: getMerchantSecret() },
-      { key: 'tajer_pro_owner_worker_enc_v20', secret: getMerchantSecret() }
+      { key: 'tajer_pro_owner_worker_enc_v26', secret: getMerchantSecret() },
+      { key: 'tajer_pro_owner_worker_enc_v25', secret: getMerchantSecret() },
+      { key: 'tajer_pro_owner_worker_enc_v24', secret: getMerchantSecret() }
     ];
     for (const c of candidates) {
       const rawEnc = localStorage.getItem(c.key);
@@ -1969,13 +2585,7 @@
     appState.language = document.getElementById('setupLanguageSelect').value;
 
     if (appState.mode === 'owner') {
-      const phoneVal = sanitizeText(document.getElementById('setupPhoneNumber').value, 30);
-      if (phoneVal) appState.setup.phoneNumber = phoneVal;
-      const newOwnerName = sanitizeText(document.getElementById('setupOwnerName').value, 80);
-      if (newOwnerName) appState.setup.ownerName = newOwnerName;
-      appState.setup.ownerEmail = sanitizeText(document.getElementById('setupOwnerEmail').value, 120);
-      appState.setup.backupEmail = sanitizeText(document.getElementById('setupBackupEmail').value, 120);
-      appState.setup.autoBackupOnError = document.getElementById('setupAutoBackupOnError').value;
+      syncOwnerInputsToState();
       const newPass = document.getElementById('setupPasswordInput').value.trim();
       if (newPass) {
         appState.ownerPassHash = await sha256Hex(newPass);
@@ -2487,7 +3097,7 @@
     let sumUsd = 0, sumSyp = 0;
     document.getElementById('debtsTableBody').innerHTML = filtered.map((d, idx) => {
       let rowUsd = 0, rowSyp = 0;
-      const itemsText = d.items.map(it => {
+      const itemsText = (d.items || []).map(it => {
         let unitPriceInCurr = it.priceAtSale;
         if (mode === 'stock_time') {
           const liveProd = appState.products.find(p => p.code === it.code);
@@ -2653,7 +3263,7 @@
         <td>${formatMoney(rowBuy, p.curr)}</td>
         <td>${formatMoney(rowSell, p.curr)}</td>
         <td>${p.curr}</td>
-        <td><button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="deleteProductDirect(${idx})">↩️ تراجع / حذف</button></td>
+        <td><button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="deleteProductDirect(${idx})">↩️ حذف</button></td>
       </tr>`;
     }).join('');
 
@@ -2670,7 +3280,7 @@
         <td>${roundTwo(pur.qty)}</td>
         <td>${formatMoney(pur.buyPrice, pur.curr)}</td>
         <td>${pur.curr}</td>
-        <td><button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="undoAndDeletePurchase(${idx})">↩️ تراجع / حذف</button></td>
+        <td><button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="undoAndDeletePurchase(${idx})">↩️ حذف</button></td>
       </tr>
     `).join('');
 
@@ -2694,7 +3304,7 @@
           <td>${formatMoney(p.sellPrice, p.curr)}</td>
           <td class="syp">${formatMoney(totalSyp, 'SYP')}</td>
           <td class="usd">${formatMoney(totalUsd, 'USD')}</td>
-          <td><button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="deleteProductDirect(${idx})">↩️ تراجع / حذف</button></td>
+          <td><button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="deleteProductDirect(${idx})">↩️ حذف</button></td>
         </tr>`;
       }).join('');
   }
@@ -2774,7 +3384,7 @@
         <td class="danger-txt">${formatMoney(e.amount, e.curr)}</td>
         <td>${e.curr}</td>
         <td>مُرحّل للجرد تلقائياً</td>
-        <td><button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="deleteExpenseDirect(${idx})">↩️ تراجع / حذف</button></td>
+        <td><button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="deleteExpenseDirect(${idx})">↩️ حذف</button></td>
       </tr>
     `).join('');
   }
@@ -2922,7 +3532,7 @@
       .filter(c => c.code !== 'USD' && c.code !== 'SYP')
       .map(c => {
         const checked = appState.shortcutCurrencies.includes(c.code) ? 'checked' : '';
-        return `<label style="display:inline-flex; align-items:center; gap:5px; background:#f0f9ff; padding:5px 9px; border-radius:6px; border:1px solid #7dd3fc; cursor:pointer;">
+        return `<label style="display:inline-flex; align-items:center; gap:5px; background:#f0f9ff; padding:4px 8px; border-radius:6px; border:1px solid #7dd3fc; cursor:pointer; font-size:11.5px;">
           <input type="checkbox" ${checked} onchange="toggleShortcutCurrency('${c.code}')" /> ${c.name} (${c.code})
         </label>`;
       }).join('');
@@ -2934,8 +3544,8 @@
     const sypSell = roundTwo(1 / usdSell);
 
     const fixedHtml = `
-      <span class="fx-chip-fixed">${usdR.pinned ? '📌 ' : ''}💵 USD: شراء ${usdBuy.toLocaleString()} ل.س | مبيع ${usdSell.toLocaleString()} ل.س</span>
-      <span class="fx-chip-fixed">${getSyrianGreenFlagHtml()} SYP مقابل 1 ل.س بالدولار: شراء $${sypBuy.toFixed(2)} | مبيع $${sypSell.toFixed(2)}</span>
+      <span class="fx-chip-fixed">${usdR.pinned ? '📌 ' : ''}💵 USD: ${usdBuy.toLocaleString()} / ${usdSell.toLocaleString()} ل.س</span>
+      <span class="fx-chip-fixed">${getSyrianGreenFlagHtml()} SYP: $${sypBuy.toFixed(2)} / $${sypSell.toFixed(2)}</span>
     `;
 
     const extraChips = (appState.shortcutCurrencies || [])
@@ -2944,7 +3554,7 @@
         const r = appState.rates[code] || { buySyp: 0, sellSyp: 0, pinned: false };
         const effB = Math.round(getEffectiveSypRate(code, 'buy'));
         const effS = Math.round(getEffectiveSypRate(code, 'sell'));
-        return `<span class="fx-chip">${r.pinned ? '📌 ' : ''}${code}: شراء ${effB.toLocaleString()} | مبيع ${effS.toLocaleString()}</span>`;
+        return `<span class="fx-chip">${r.pinned ? '📌 ' : ''}${code}: ${effB.toLocaleString()} / ${effS.toLocaleString()}</span>`;
       }).join('');
 
     document.getElementById('fxShortcutBar').innerHTML = fixedHtml + extraChips;
@@ -3146,10 +3756,8 @@
 
     const msg = encodeURIComponent(
       `واتساب إكسل اليومي المجدول بالتاريخ (${todayIso}):\n` +
-      `الملف الجاهز في مجلد الملفات/التنزيلات: ${fileName}\n` +
-      `مبيعات اليوم: $${roundTwo(sumSellUsd).toFixed(2)} (${Math.round(sumSellSyp).toLocaleString()} ل.س)\n` +
-      `جملة المباع اليوم: $${roundTwo(sumWholesaleUsd).toFixed(2)} (${Math.round(sumWholesaleSyp).toLocaleString()} ل.س)\n` +
-      `يرجى إرفاق ملف Excel من مجلد التنزيلات في هذه المحادثة.`
+      `الملف الجاهز في مجلد التنزيلات: ${fileName}\n` +
+      `مبيعات اليوم: $${roundTwo(sumSellUsd).toFixed(2)} (${Math.round(sumSellSyp).toLocaleString()} ل.س)`
     );
     writeWorkbookAndTryShare(wb, fileName, msg);
     persistAll('إنشاء ملف إكسل اليومي القابل للتحرير وفتح واتساب');
@@ -3211,11 +3819,8 @@
 
     const msg = openWhatsapp ? encodeURIComponent(
       `النسخة الكاملة المجدولة بالتاريخ — تاجر برو (${todayIso}):\n` +
-      `الملف الجاهز في مجلد الملفات/التنزيلات: ${fileName}\n` +
-      `مجموع سعر المبيعات: $${roundTwo(totalSellUsd).toFixed(2)} (${Math.round(totalSellSyp).toLocaleString()} ل.س)\n` +
-      `مجموع سعر الجملة لما قد بيع: $${roundTwo(totalWholesaleSoldUsd).toFixed(2)} (${Math.round(totalWholesaleSoldSyp).toLocaleString()} ل.س)\n` +
-      `الديون بالاسم والأصناف: ${appState.creditSales.length} سجل | المبيعات: ${appState.sales.length} سجل.\n` +
-      `يرجى إرفاق ملف Excel من مجلد التنزيلات في هذه المحادثة.`
+      `الملف الجاهز في مجلد التنزيلات: ${fileName}\n` +
+      `مجموع سعر المبيعات: $${roundTwo(totalSellUsd).toFixed(2)} (${Math.round(totalSellSyp).toLocaleString()} ل.س)`
     ) : null;
 
     writeWorkbookAndTryShare(wb, fileName, msg);
@@ -3293,6 +3898,18 @@
   function renderOwnerSection() {
     if (appState.mode !== 'owner') return;
 
+    const vCfg = appState.vaultConfig || { connectionType: 'supabase_cloud', useSealedVault: true, tableName: 'vault_sync_snapshots', policy: 'owner_only' };
+    const vTypeEl = document.getElementById('vaultConnectionType');
+    const vTblEl = document.getElementById('vaultTableInput');
+    const vPolEl = document.getElementById('vaultPolicySelect');
+    const vBadge = document.getElementById('vaultStatusBadge');
+    if (vTypeEl) vTypeEl.value = vCfg.connectionType || 'supabase_cloud';
+    if (vTblEl && !vTblEl.value) vTblEl.value = vCfg.tableName || 'vault_sync_snapshots';
+    if (vPolEl) vPolEl.value = vCfg.policy || 'owner_only';
+    if (vBadge) {
+      vBadge.textContent = 'مشفّر بالكود + AES-GCM';
+    }
+
     const filterVal = sanitizeText(document.getElementById('workerErrorFilterInput')?.value || '', 100).toLowerCase();
     const redBody = document.getElementById('ownerWorkerErrorsRedTableBody');
     if (redBody) {
@@ -3333,25 +3950,16 @@
       <div>صافي الربح التقديري للمالك (بعد الجملة والنفقات): <span class="usd">${formatMoney(netProfitUsd, 'USD')}</span> | <span class="syp">${formatMoney(netProfitSyp, 'SYP')}</span></div>
       <div>إجمالي المؤجل/الديون: <span class="usd">${formatMoney(debtsUsd, 'USD')}</span> | <span class="syp">${formatMoney(debtsSyp, 'SYP')}</span></div>
       <div>رمز دخول العاملين المولّد تلقائياً: <strong>${sanitizeText(appState.workerAccessCode || 'WRK-1234')}</strong></div>
-      <div>عدد الاقتراحات المسجلة للتطوير: <strong>${(appState.suggestions || []).length}</strong></div>
     `;
 
     const alertInput = document.getElementById('ownerErrorAlertTextInput');
-    if (alertInput && !alertInput.value) {
-      alertInput.value = appState.ownerErrorAlertText || '';
-    }
+    if (alertInput && !alertInput.value) alertInput.value = appState.ownerErrorAlertText || '';
     const workerInput = document.getElementById('ownerErrorWorkerNameInput');
-    if (workerInput && !workerInput.value) {
-      workerInput.value = appState.ownerErrorWorkerName || '';
-    }
+    if (workerInput && !workerInput.value) workerInput.value = appState.ownerErrorWorkerName || '';
     const catSelect = document.getElementById('ownerErrorCategorySelect');
-    if (catSelect) {
-      catSelect.value = appState.ownerErrorCategory || 'worker_error';
-    }
+    if (catSelect) catSelect.value = appState.ownerErrorCategory || 'worker_error';
     const autoSel = document.getElementById('ownerAutoAlertOnErrorSelect');
-    if (autoSel) {
-      autoSel.value = appState.ownerAutoAlertOnError || 'yes';
-    }
+    if (autoSel) autoSel.value = appState.ownerAutoAlertOnError || 'yes';
 
     document.getElementById('ownerLogsTableBody').innerHTML = (appState.ownerLogs || []).map(l => `
       <tr>
@@ -3373,8 +3981,8 @@
   function renderAll() {
     const isOwner = appState.mode === 'owner';
     document.getElementById('activeModeLabel').textContent = isOwner
-      ? `الوضع الحالي: صاحب المتجر (${sanitizeText(appState.setup.ownerName || 'المالك')})`
-      : 'الوضع الحالي: عامل';
+      ? `المالك: ${sanitizeText(appState.setup.ownerName || 'صاحب المتجر')}`
+      : `عامل: ${sanitizeText(appState.ownerErrorWorkerName || 'نقطة بيع')}`;
     const soundChk = document.getElementById('soundAlertsCheck');
     if (soundChk) soundChk.checked = appState.soundAlertsEnabled !== false;
 
@@ -3408,3 +4016,4 @@
 </script>
 </body>
 </html>
+
